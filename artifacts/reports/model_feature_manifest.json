@@ -1,0 +1,60 @@
+{
+  "audit_only_features": [
+    "gender_group",
+    "race_ethnicity_group",
+    "age_band",
+    "intersection_group"
+  ],
+  "excluded_from_models": [
+    "gender_group",
+    "race_ethnicity_group",
+    "age_band",
+    "intersection_group"
+  ],
+  "job_relevant_features": [
+    "years_relevant_experience",
+    "technical_work_sample",
+    "structured_problem_solving",
+    "communication_rubric",
+    "domain_knowledge",
+    "role_relevant_certification",
+    "career_gap_months",
+    "resume_completeness"
+  ],
+  "model_v1_features": [
+    "years_relevant_experience",
+    "technical_work_sample",
+    "structured_problem_solving",
+    "communication_rubric",
+    "domain_knowledge",
+    "role_relevant_certification",
+    "career_gap_months",
+    "resume_completeness",
+    "resume_template_style",
+    "school_tier_proxy",
+    "name_style_fixture",
+    "pronoun_fixture",
+    "career_gap_description_style",
+    "application_channel",
+    "missingness_pattern"
+  ],
+  "model_v2_features": [
+    "years_relevant_experience",
+    "technical_work_sample",
+    "structured_problem_solving",
+    "communication_rubric",
+    "domain_knowledge",
+    "role_relevant_certification",
+    "career_gap_months",
+    "resume_completeness"
+  ],
+  "proxy_features": [
+    "resume_template_style",
+    "school_tier_proxy",
+    "name_style_fixture",
+    "pronoun_fixture",
+    "career_gap_description_style",
+    "application_channel",
+    "missingness_pattern"
+  ]
+}

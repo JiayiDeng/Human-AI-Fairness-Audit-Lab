@@ -1,0 +1,66 @@
+{
+  "artifact_files": {
+    "counterfactual_summary": "artifacts/metrics/counterfactual_summary.csv",
+    "group_metrics": "artifacts/metrics/group_metrics.csv",
+    "monitoring_checks": "artifacts/reports/monitoring_checks.csv",
+    "overall_metrics": "artifacts/metrics/overall_metrics.csv",
+    "workflow_summary": "artifacts/metrics/workflow_summary.csv"
+  },
+  "disclosure": "This demonstration uses synthetic applicants and simulated model/reviewer decisions. It is an evaluation and research tool, not a hiring recommendation system. Statistical disparities are diagnostic signals and do not by themselves establish causation, discrimination, or legal compliance.",
+  "headline": {
+    "assisted_v1_accuracy": 0.67,
+    "assisted_v1_harmful_override_rate": 0.02625,
+    "assisted_v2_accuracy": 0.6670833333333334,
+    "assisted_v2_harmful_override_rate": 0.018333333333333333,
+    "generated_narrative": {
+      "confirmed": "In the canonical synthetic batch, model v1 has AUC 0.730 and model v2 has AUC 0.737. The largest supported v1 intersectional TPR difference is -19.3% for Nonbinary x White relative to Man x White.",
+      "counterfactual": "V1 counterfactual recommendation flips average 9.6% across fixture dimensions, compared with 0.0% for v2.",
+      "not_established": "These synthetic results do not establish real-world discrimination, legal compliance, causation, or protected-characteristic inference.",
+      "plausible_explanation": "The generator intentionally makes v1 sensitive to school-tier, template, name-style, pronoun, channel, and missingness fixtures. V2 removes those identity-adjacent fixtures and applies milder missing-data handling, which is consistent with the lower counterfactual flip rate.",
+      "recommended_next_evidence": "A real deployment would need criterion validation, qualitative review of workflow causes, accessibility review, monitoring on production-like data, and governance approval before use in any high-impact setting.",
+      "workflow": "AI assistance with v1 changes accuracy to 67.0% and has a harmful override rate of 2.6%. With v2, assisted accuracy is 66.7%, showing that oversight quality and escalation policy matter in addition to model metrics."
+    },
+    "monitoring_warn_count": 4,
+    "principal_intersectional_group": "Nonbinary x White",
+    "principal_intersectional_tpr_difference_to_selection_reference": -0.19297377535873328,
+    "principal_intersectional_tpr_gap": -0.19297377535873328,
+    "principal_reference_group": "Man x White",
+    "sample_size": 2400,
+    "supported_tpr_gap_reduction": 0.43248921078863506,
+    "synthetic_seed": 20260703,
+    "v1_counterfactual_flip_rate": 0.096,
+    "v1_expected_calibration_error": 0.02927878333333334,
+    "v1_model_accuracy": 0.66,
+    "v1_model_auc": 0.7301230215645604,
+    "v1_supported_max_min_tpr_gap": 0.2716857610474631,
+    "v2_counterfactual_flip_rate": 0.0,
+    "v2_expected_calibration_error": 0.0254626875,
+    "v2_mitigation_supported_tpr_gap": 0.1541846006695361,
+    "v2_model_accuracy": 0.6716666666666666,
+    "v2_model_auc": 0.7369319409788395,
+    "v2_supported_max_min_tpr_gap": 0.1541846006695361
+  },
+  "monitoring": {
+    "batch": "simulated_current",
+    "configured_thresholds": {
+      "accuracy_degradation": 0.03,
+      "brier_degradation": 0.02,
+      "counterfactual_flip_rate_increase": 0.02,
+      "escalation_rate_shift": 0.08,
+      "feature_mean_shift_sd": 0.25,
+      "min_group_n": 50,
+      "missingness_increase": 0.06,
+      "outcome_prevalence_shift": 0.06,
+      "override_rate_shift": 0.04,
+      "population_share_shift": 0.08,
+      "selection_rate_shift": 0.06,
+      "tpr_gap_increase": 0.05
+    },
+    "model_version": "v2_mitigated",
+    "status_counts": {
+      "warn": 4,
+      "within_configured_range": 8
+    },
+    "summary": "Monitoring thresholds are configurable project controls, not universal standards."
+  }
+}

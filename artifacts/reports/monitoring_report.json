@@ -1,0 +1,23 @@
+{
+  "batch": "simulated_current",
+  "configured_thresholds": {
+    "accuracy_degradation": 0.03,
+    "brier_degradation": 0.02,
+    "counterfactual_flip_rate_increase": 0.02,
+    "escalation_rate_shift": 0.08,
+    "feature_mean_shift_sd": 0.25,
+    "min_group_n": 50,
+    "missingness_increase": 0.06,
+    "outcome_prevalence_shift": 0.06,
+    "override_rate_shift": 0.04,
+    "population_share_shift": 0.08,
+    "selection_rate_shift": 0.06,
+    "tpr_gap_increase": 0.05
+  },
+  "model_version": "v2_mitigated",
+  "status_counts": {
+    "warn": 4,
+    "within_configured_range": 8
+  },
+  "summary": "Monitoring thresholds are configurable project controls, not universal standards."
+}

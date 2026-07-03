@@ -1,0 +1,7 @@
+check,status,observed
+unique_applicant_by_model_version,pass,0
+valid_score_ranges,pass,0
+missing_required_fields,pass,0
+expected_row_count,pass,4800
+allowed_model_versions,pass,0
+audit_only_fields_excluded_from_model_manifest,pass,

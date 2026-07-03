@@ -1,0 +1,7 @@
+mitigation_variant,accuracy,selection_rate,brier_score,largest_supported_tpr_gap,largest_supported_fpr_gap,review_workload_rate,residual_risk
+v1_baseline,0.66,0.5716666666666667,0.20840268599875,0.2716857610474631,0.24498165335635658,0.2375,Proxy sensitivity and calibration differences remain visible.
+proxy_removal,0.6670833333333334,0.5829166666666666,0.20556831273445833,0.24631751227495902,0.18076840060436006,0.25625,Missingness and workflow anchoring still require controls.
+missing_data_improvement,0.6641666666666667,0.5833333333333334,0.20785325162375,0.25040916530278234,0.2294409669760415,0.23375,Identity-adjacent proxy sensitivity is only partly reduced.
+score_calibration,0.66,0.5716666666666667,0.20841082256916665,0.2716857610474631,0.24498165335635658,0.26375,Calibration does not by itself resolve selection-rate gaps.
+uncertainty_escalation_band,0.66,0.5716666666666667,0.20840268599875,0.2716857610474631,0.24498165335635658,0.2375,Workload increases and oversight quality still matters.
+v2_combined_mitigation,0.6716666666666666,0.5933333333333334,0.20617526853920834,0.1541846006695361,0.12252964426877472,0.2833333333333333,Residual small-group uncertainty remains; monitor continuously.

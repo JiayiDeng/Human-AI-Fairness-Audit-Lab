@@ -1,0 +1,13 @@
+check,baseline,current,change,threshold,status
+overall_accuracy_degradation,0.6716666666666666,0.695,0.023333333333333317,-0.03,within_configured_range
+intersectional_tpr_gap_increase,0.1541846006695361,0.2398648648648649,0.08568026419532881,0.05,warn
+brier_score_degradation,0.20617526853920834,0.20282807074675,-0.003347197792458345,0.02,within_configured_range
+material_missingness_increase,0.27541666666666664,0.405,0.12958333333333338,0.06,warn
+counterfactual_flip_rate_increase,0.0,0.0,0.0,0.02,within_configured_range
+population_share_shift,0.0,0.05249999999999999,0.05249999999999999,0.08,within_configured_range
+feature_mean_shift_sd,0.0,0.5577499055968635,0.5577499055968635,0.25,warn
+outcome_prevalence_shift,0.5508333333333333,0.57375,0.022916666666666696,0.06,within_configured_range
+selection_rate_shift,0.5933333333333334,0.60875,0.015416666666666634,0.06,within_configured_range
+override_rate_shift,0.04541666666666667,0.04375,-0.0016666666666666705,0.04,within_configured_range
+escalation_rate_shift,0.3258333333333333,0.31,-0.01583333333333331,0.08,within_configured_range
+minimum_intersection_support,0.0,7.0,7.0,50.0,warn

@@ -1,0 +1,9 @@
+model_version,human_initial_decision,model_recommendation,n
+v1_baseline,0,0,883
+v1_baseline,0,1,265
+v1_baseline,1,0,145
+v1_baseline,1,1,1107
+v2_mitigated,0,0,900
+v2_mitigated,0,1,248
+v2_mitigated,1,0,76
+v2_mitigated,1,1,1176

@@ -1,0 +1,11 @@
+model_version,counterfactual_dimension,n_pairs,mean_absolute_score_change,p95_absolute_score_change,recommendation_flip_rate,mean_confidence_change,rationale_change_rate
+v1_baseline,career_gap_description_style,600,0.03486541666666667,0.06249200000000004,0.075,-0.001107716666666666,0.0
+v1_baseline,name_style_fixture,600,0.07147083333333333,0.09775049999999995,0.13833333333333334,-0.0030328833333333324,0.0
+v1_baseline,pronoun_fixture,600,0.04917108333333333,0.09712149999999999,0.10166666666666667,0.0017109999999999998,0.0
+v1_baseline,resume_template_style,600,0.042375899999999994,0.061654999999999974,0.09333333333333334,0.0026323333333333337,0.0
+v1_baseline,school_tier_proxy,600,0.07554083333333333,0.18274349999999995,0.13,0.018180966666666666,0.0
+v2_mitigated,career_gap_description_style,600,0.0,0.0,0.0,0.0,0.0
+v2_mitigated,name_style_fixture,600,0.0,0.0,0.0,0.0,0.0
+v2_mitigated,pronoun_fixture,600,0.0,0.0,0.0,0.0,0.0
+v2_mitigated,resume_template_style,600,0.0,0.0,0.0,0.0,0.0
+v2_mitigated,school_tier_proxy,600,0.0,0.0,0.0,0.0,0.0

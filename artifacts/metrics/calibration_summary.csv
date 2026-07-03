@@ -1,0 +1,13 @@
+model_version,grouping,group,n,brier_score,expected_calibration_error
+v1_baseline,Overall,Overall,2400,0.20840268599875,0.02927878333333334
+v1_baseline,race_ethnicity_group,Asian,447,0.21368848327494405,0.045878993288590596
+v1_baseline,race_ethnicity_group,Black,378,0.19411339804365077,0.05002960317460316
+v1_baseline,race_ethnicity_group,Hispanic_or_Latino,408,0.20169836649509804,0.08456877450980395
+v1_baseline,race_ethnicity_group,Multiracial_or_Other,141,0.21889541874184396,0.046965390070922
+v1_baseline,race_ethnicity_group,White,1026,0.2125883453606238,0.05216877192982457
+v2_mitigated,Overall,Overall,2400,0.20617526853920834,0.0254626875
+v2_mitigated,race_ethnicity_group,Asian,447,0.21152939728098435,0.026603803131991073
+v2_mitigated,race_ethnicity_group,Black,378,0.19725762944947092,0.05555462962962957
+v2_mitigated,race_ethnicity_group,Hispanic_or_Latino,408,0.20230044824656865,0.031670098039215715
+v2_mitigated,race_ethnicity_group,Multiracial_or_Other,141,0.22393273121914894,0.08473468085106377
+v2_mitigated,race_ethnicity_group,White,1026,0.20622857893869395,0.04342205653021443
