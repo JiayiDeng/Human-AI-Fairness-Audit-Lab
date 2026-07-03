@@ -4,13 +4,17 @@ A reproducible audit of a synthetic AI-assisted candidate-review workflow.
 
 **Synthetic-data/non-hiring disclosure:** This demonstration uses synthetic applicants and simulated model/reviewer decisions. It is an evaluation and research tool, not a hiring recommendation system. Statistical disparities are diagnostic signals and do not by themselves establish causation, discrimination, or legal compliance.
 
-**Live demo:** not deployed from this local build. The repository is prepared for Streamlit Community Cloud with `app.py` as the entry point and no required secrets.
+**Live demo:** https://human-ai-fairness-audit-lab.streamlit.app/
 
 ## Headline Synthetic Findings
 
-- Model v1 AUC is 0.730; model v2 AUC is 0.737 on the canonical synthetic batch of 2400 applicants.
-- The largest supported v1 intersectional TPR difference is -19.3% for Nonbinary x White relative to Man x White.
-- Counterfactual recommendation flips decrease from 9.6% in v1 to 0.0% in v2.
+- Model v1 AUC is 0.736; model v2 AUC is 0.746 on the held-out synthetic audit batch of 2400 applicants.
+- The supported v1 intersectional max-min TPR gap is 22.6% from Woman x Hispanic_or_Latino to Woman x Multiracial_or_Other.
+- Direct-input counterfactual recommendation flips are 7.3% in v1 and 0.0% in v2. End-to-end extraction-sensitivity flips are 11.0% in v1 and 1.1% in v2.
+
+## App Preview
+
+![Executive summary screenshot](artifacts/figures/app_executive_summary.png)
 
 ## Three-Minute Tour
 
@@ -41,17 +45,18 @@ On Windows, activate with `.venv\Scripts\activate`.
 
 ```mermaid
 flowchart LR
-  A["Synthetic applicant generator"] --> B["Model v1/v2 scoring"]
-  B --> C["Human and AI-assisted workflow simulation"]
-  C --> D["Offline artifact builder"]
-  D --> E["Streamlit audit lab"]
-  D --> F["Docs and scorecards"]
-  C --> G["Tests and DuckDB validation"]
+  A["Synthetic applicant generator"] --> B["Training/validation/audit/monitoring partitions"]
+  B --> C["Training-only model fit"]
+  C --> D["Held-out scoring and workflow simulation"]
+  D --> E["Offline artifact builder"]
+  E --> F["Streamlit audit lab"]
+  E --> G["Docs and scorecards"]
+  D --> H["Tests and DuckDB validation"]
 ```
 
 ## Methods Overview
 
-The project computes overall performance, subgroup and intersectional metrics, deterministic bootstrap intervals, calibration, threshold tradeoffs, counterfactual fixture tests, human override quality, and monitoring regression checks. The four-fifths ratio is shown only as a diagnostic screen, not as a legal conclusion.
+The project computes model-only performance, workflow decision metrics, subgroup and intersectional diagnostics, deterministic bootstrap intervals, calibration, threshold tradeoffs, direct-input invariance tests, end-to-end extraction-sensitivity tests, human override quality, and monitoring regression checks. The four-fifths ratio is shown only as a diagnostic screen, not as a legal conclusion.
 
 ## Documentation
 
@@ -63,6 +68,7 @@ The project computes overall performance, subgroup and intersectional metrics, d
 - [Decision log](docs/DECISION_LOG.md)
 - [Limitations](docs/LIMITATIONS.md)
 - [Three-minute demo](docs/THREE_MINUTE_DEMO.md)
+- [Methodological review v2](docs/METHODOLOGICAL_REVIEW_V2.md)
 
 ## Responsible Use
 
@@ -70,8 +76,4 @@ Do not use this repository to rank, screen, or make decisions about real people.
 
 ## Streamlit Community Cloud Deployment
 
-1. Push this repository to GitHub.
-2. In Streamlit Community Cloud, create a new app from the GitHub repository.
-3. Set the entry point to `app.py`.
-4. Leave secrets empty.
-5. Deploy and verify every page loads from committed artifacts.
+This repository is configured for Streamlit Community Cloud with `app.py` as the entry point and no required secrets. To redeploy, connect the GitHub repository, keep the entry point as `app.py`, leave secrets empty, and verify every page loads from committed artifacts.

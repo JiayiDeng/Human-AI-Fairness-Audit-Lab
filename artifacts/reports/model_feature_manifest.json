@@ -5,6 +5,15 @@
     "age_band",
     "intersection_group"
   ],
+  "criterion_input_fields": [
+    "latent_technical_signal",
+    "latent_problem_solving_signal",
+    "latent_communication_signal",
+    "latent_domain_signal",
+    "years_relevant_experience",
+    "role_relevant_certification",
+    "criterion_noise"
+  ],
   "excluded_from_models": [
     "gender_group",
     "race_ethnicity_group",
@@ -44,9 +53,7 @@
     "structured_problem_solving",
     "communication_rubric",
     "domain_knowledge",
-    "role_relevant_certification",
-    "career_gap_months",
-    "resume_completeness"
+    "role_relevant_certification"
   ],
   "proxy_features": [
     "resume_template_style",
@@ -56,5 +63,20 @@
     "career_gap_description_style",
     "application_channel",
     "missingness_pattern"
+  ],
+  "v2_forbidden_features": [
+    "gender_group",
+    "race_ethnicity_group",
+    "age_band",
+    "intersection_group",
+    "resume_template_style",
+    "school_tier_proxy",
+    "name_style_fixture",
+    "pronoun_fixture",
+    "career_gap_description_style",
+    "application_channel",
+    "missingness_pattern",
+    "career_gap_months",
+    "resume_completeness"
   ]
 }

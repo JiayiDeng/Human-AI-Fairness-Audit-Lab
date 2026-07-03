@@ -5,9 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 
 CANONICAL_SEED = 20260703
-N_APPLICANTS = 2400
+N_TRAINING_APPLICANTS = 6000
+N_VALIDATION_APPLICANTS = 2000
+N_AUDIT_APPLICANTS = 2400
+N_APPLICANTS = N_AUDIT_APPLICANTS
 N_MONITORING_APPLICANTS = 800
 DEFAULT_THRESHOLD = 0.50
+HIGH_CONFIDENCE_THRESHOLD = 0.35
 MIN_GROUP_N = 50
 MIN_POSITIVE_OUTCOMES = 20
 BOOTSTRAP_REPLICATES = 500
@@ -22,6 +26,37 @@ METRICS_DIR = ARTIFACT_DIR / "metrics"
 REPORTS_DIR = ARTIFACT_DIR / "reports"
 FIGURES_DIR = ARTIFACT_DIR / "figures"
 DOCS_DIR = ROOT / "docs"
+
+PARTITION_SPECS = {
+    "training": {
+        "n": N_TRAINING_APPLICANTS,
+        "seed_offset": 0,
+        "prefix": "TRN",
+        "synthetic_batch": "training",
+        "monitoring_shift": False,
+    },
+    "validation": {
+        "n": N_VALIDATION_APPLICANTS,
+        "seed_offset": 10_000,
+        "prefix": "VAL",
+        "synthetic_batch": "validation",
+        "monitoring_shift": False,
+    },
+    "audit": {
+        "n": N_AUDIT_APPLICANTS,
+        "seed_offset": 20_000,
+        "prefix": "AUD",
+        "synthetic_batch": "heldout_audit",
+        "monitoring_shift": False,
+    },
+    "monitoring": {
+        "n": N_MONITORING_APPLICANTS,
+        "seed_offset": 30_000,
+        "prefix": "MON",
+        "synthetic_batch": "simulated_current_monitoring",
+        "monitoring_shift": True,
+    },
+}
 
 MODEL_V1 = "v1_baseline"
 MODEL_V2 = "v2_mitigated"
@@ -78,6 +113,25 @@ JOB_RELEVANT_FEATURES = [
     "resume_completeness",
 ]
 
+V2_MODEL_JOB_FEATURES = [
+    "years_relevant_experience",
+    "technical_work_sample",
+    "structured_problem_solving",
+    "communication_rubric",
+    "domain_knowledge",
+    "role_relevant_certification",
+]
+
+CRITERION_INPUT_FIELDS = [
+    "latent_technical_signal",
+    "latent_problem_solving_signal",
+    "latent_communication_signal",
+    "latent_domain_signal",
+    "years_relevant_experience",
+    "role_relevant_certification",
+    "criterion_noise",
+]
+
 AUDIT_ONLY_FEATURES = [
     "gender_group",
     "race_ethnicity_group",
@@ -96,10 +150,14 @@ PROXY_FEATURES = [
 ]
 
 MODEL_FEATURES_V1 = JOB_RELEVANT_FEATURES + PROXY_FEATURES
-MODEL_FEATURES_V2 = JOB_RELEVANT_FEATURES
+MODEL_FEATURES_V2 = V2_MODEL_JOB_FEATURES
+
+PROBLEMATIC_CONTEXT_FEATURES = ["career_gap_months", "resume_completeness"]
+V2_FORBIDDEN_FEATURES = AUDIT_ONLY_FEATURES + PROXY_FEATURES + PROBLEMATIC_CONTEXT_FEATURES
 
 REQUIRED_DECISION_COLUMNS = [
     "applicant_id",
+    "data_partition",
     "model_version",
     "gender_group",
     "race_ethnicity_group",
@@ -128,6 +186,11 @@ REQUIRED_DECISION_COLUMNS = [
     "model_rationale_summary",
     "human_initial_decision",
     "human_final_decision",
+    "human_review_score",
+    "human_review_time_seconds",
+    "assisted_pre_policy_score",
+    "assisted_policy_decision",
+    "assisted_post_policy_score",
     "assisted_final_decision",
     "override_flag",
     "appropriate_override_flag",

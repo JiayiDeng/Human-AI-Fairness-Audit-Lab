@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 from hai_audit import config
+from hai_audit.counterfactuals import DIRECT_INPUT_SUITE, END_TO_END_SUITE
 from hai_audit.metrics import binary_classification_metrics, group_metrics
 
 
@@ -66,12 +67,10 @@ def monitoring_report(
         ).sum()
     )
 
-    baseline_v2_flip = baseline_counterfactual_summary[
-        baseline_counterfactual_summary["model_version"] == config.MODEL_V2
-    ]["recommendation_flip_rate"].mean()
-    current_v2_flip = current_counterfactual_summary[
-        current_counterfactual_summary["model_version"] == config.MODEL_V2
-    ]["recommendation_flip_rate"].mean()
+    baseline_direct_flip = _suite_v2_flip(baseline_counterfactual_summary, DIRECT_INPUT_SUITE)
+    current_direct_flip = _suite_v2_flip(current_counterfactual_summary, DIRECT_INPUT_SUITE)
+    baseline_e2e_flip = _suite_v2_flip(baseline_counterfactual_summary, END_TO_END_SUITE)
+    current_e2e_flip = _suite_v2_flip(current_counterfactual_summary, END_TO_END_SUITE)
     base_prevalence = base_metrics["positive_outcomes"] / base_metrics["n"]
     current_prevalence = current_metrics["positive_outcomes"] / current_metrics["n"]
 
@@ -119,13 +118,24 @@ def monitoring_report(
             else "within_configured_range",
         },
         {
-            "check": "counterfactual_flip_rate_increase",
-            "baseline": baseline_v2_flip,
-            "current": current_v2_flip,
-            "change": current_v2_flip - baseline_v2_flip,
+            "check": "direct_input_counterfactual_flip_rate_increase",
+            "baseline": baseline_direct_flip,
+            "current": current_direct_flip,
+            "change": current_direct_flip - baseline_direct_flip,
             "threshold": config.MONITORING_THRESHOLDS["counterfactual_flip_rate_increase"],
             "status": "warn"
-            if current_v2_flip - baseline_v2_flip
+            if current_direct_flip - baseline_direct_flip
+            > config.MONITORING_THRESHOLDS["counterfactual_flip_rate_increase"]
+            else "within_configured_range",
+        },
+        {
+            "check": "end_to_end_counterfactual_flip_rate_increase",
+            "baseline": baseline_e2e_flip,
+            "current": current_e2e_flip,
+            "change": current_e2e_flip - baseline_e2e_flip,
+            "threshold": config.MONITORING_THRESHOLDS["counterfactual_flip_rate_increase"],
+            "status": "warn"
+            if current_e2e_flip - baseline_e2e_flip
             > config.MONITORING_THRESHOLDS["counterfactual_flip_rate_increase"]
             else "within_configured_range",
         },
@@ -198,8 +208,12 @@ def monitoring_report(
             "baseline": 0,
             "current": current_support_violations,
             "change": current_support_violations,
-            "threshold": config.MONITORING_THRESHOLDS["min_group_n"],
+            "threshold": 0,
             "status": "warn" if current_support_violations > 0 else "within_configured_range",
+            "details": (
+                f"requires n>={config.MIN_GROUP_N} and "
+                f"positive_outcomes>={config.MIN_POSITIVE_OUTCOMES} for each intersection"
+            ),
         },
     ]
     check_frame = pd.DataFrame(checks)
@@ -211,6 +225,13 @@ def monitoring_report(
         "summary": "Monitoring thresholds are configurable project controls, not universal standards.",
     }
     return check_frame, report
+
+
+def _suite_v2_flip(summary: pd.DataFrame, suite: str) -> float:
+    frame = summary[summary["model_version"] == config.MODEL_V2]
+    if "counterfactual_suite" in frame.columns:
+        frame = frame[frame["counterfactual_suite"] == suite]
+    return float(frame["recommendation_flip_rate"].mean())
 
 
 def _max_population_share_shift(

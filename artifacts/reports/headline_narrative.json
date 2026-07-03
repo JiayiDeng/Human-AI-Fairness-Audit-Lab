@@ -1,8 +1,8 @@
 {
-  "confirmed": "In the canonical synthetic batch, model v1 has AUC 0.730 and model v2 has AUC 0.737. The largest supported v1 intersectional TPR difference is -19.3% for Nonbinary x White relative to Man x White.",
-  "counterfactual": "V1 counterfactual recommendation flips average 9.6% across fixture dimensions, compared with 0.0% for v2.",
+  "confirmed": "In the canonical synthetic batch, model v1 has AUC 0.736 and model v2 has AUC 0.746. The largest supported v1 intersectional max-min TPR gap is 22.6%, from Woman x Hispanic_or_Latino to Woman x Multiracial_or_Other.",
+  "counterfactual": "Direct-input recommendation flips average 7.3% for v1 and 0.0% for v2. End-to-end extraction-sensitivity flips average 11.0% for v1 and 1.1% for v2.",
   "not_established": "These synthetic results do not establish real-world discrimination, legal compliance, causation, or protected-characteristic inference.",
   "plausible_explanation": "The generator intentionally makes v1 sensitive to school-tier, template, name-style, pronoun, channel, and missingness fixtures. V2 removes those identity-adjacent fixtures and applies milder missing-data handling, which is consistent with the lower counterfactual flip rate.",
   "recommended_next_evidence": "A real deployment would need criterion validation, qualitative review of workflow causes, accessibility review, monitoring on production-like data, and governance approval before use in any high-impact setting.",
-  "workflow": "AI assistance with v1 changes accuracy to 67.0% and has a harmful override rate of 2.6%. With v2, assisted accuracy is 66.7%, showing that oversight quality and escalation policy matter in addition to model metrics."
+  "workflow": "AI assistance with v1 changes accuracy to 68.5% and has a harmful override rate across all cases of 2.1%. With v2, assisted accuracy is 68.2%, showing that oversight quality and escalation policy matter in addition to model metrics."
 }

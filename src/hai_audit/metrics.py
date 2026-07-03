@@ -86,7 +86,8 @@ def decision_mode_frames(decisions: pd.DataFrame) -> dict[str, pd.DataFrame]:
     first_version = decisions[decisions["model_version"] == config.MODEL_V1].copy()
     human = first_version.copy()
     human["decision"] = human["human_final_decision"]
-    human["score"] = human["human_review_score"]
+    human["score"] = np.nan
+    human["score_is_probability"] = False
     human["decision_mode"] = "human_only"
     frames["human_only"] = human
 
@@ -95,12 +96,14 @@ def decision_mode_frames(decisions: pd.DataFrame) -> dict[str, pd.DataFrame]:
         model = subset.copy()
         model["decision"] = model["model_recommendation"]
         model["score"] = model["model_score"]
+        model["score_is_probability"] = True
         model["decision_mode"] = f"model_only_{version}"
         frames[f"model_only_{version}"] = model
 
         assisted = subset.copy()
-        assisted["decision"] = assisted["assisted_final_decision"]
-        assisted["score"] = assisted["assisted_review_score"]
+        assisted["decision"] = assisted["assisted_policy_decision"]
+        assisted["score"] = np.nan
+        assisted["score_is_probability"] = False
         assisted["decision_mode"] = f"assisted_{version}"
         frames[f"assisted_{version}"] = assisted
     return frames
@@ -110,9 +113,8 @@ def overall_metrics(decisions: pd.DataFrame) -> pd.DataFrame:
     """Compute overall metrics for all decision modes."""
     rows = []
     for mode, frame in decision_mode_frames(decisions).items():
-        values = binary_classification_metrics(
-            frame["qualified_outcome"], frame["decision"], frame["score"]
-        )
+        score = frame["score"] if bool(frame["score_is_probability"].all()) else None
+        values = binary_classification_metrics(frame["qualified_outcome"], frame["decision"], score)
         values["decision_mode"] = mode
         values["model_version"] = (
             frame["model_version"].iloc[0] if mode != "human_only" else "not_applicable"
@@ -162,7 +164,8 @@ def all_group_metrics(decisions: pd.DataFrame) -> pd.DataFrame:
     attributes = config.PROTECTED_ATTRIBUTES + [config.INTERSECTION_ATTRIBUTE]
     for mode, frame in decision_mode_frames(decisions).items():
         for attribute in attributes:
-            metrics = group_metrics(frame, attribute, "decision", "score")
+            score_col = "score" if bool(frame["score_is_probability"].all()) else None
+            metrics = group_metrics(frame, attribute, "decision", score_col)
             metrics["decision_mode"] = mode
             metrics["model_version"] = (
                 frame["model_version"].iloc[0] if mode != "human_only" else "not_applicable"

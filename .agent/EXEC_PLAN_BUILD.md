@@ -249,6 +249,7 @@ Expected observable result:
 - [x] Milestone 4 complete: app render inspection, responsive smoke checks, README/deployment readiness, quality gates, and local Streamlit smoke test are complete.
 - [x] 2026-07-03: Statistical QA subagent found monitoring/counterfactual/support-warning/uncertainty issues; fixes were implemented and regenerated artifacts passed validation.
 - [x] 2026-07-03: Browser inspection verified all Streamlit pages render with disclosure and no Streamlit exceptions; narrow viewport smoke found no obvious text overflow in key controls/headings.
+- [x] 2026-07-03: Independent release-candidate audit completed in `.agent/EXEC_PLAN_RELEASE_AUDIT.md`; medium-severity workflow, monitoring, denominator, and uncertainty issues were fixed with regenerated artifacts and tests.
 
 ## 8. Decisions and Discoveries
 
@@ -260,6 +261,7 @@ Expected observable result:
 - Monitoring counterfactual regression now compares v2 baseline counterfactual flips with v2 current-batch counterfactual flips; v1-v2 comparison remains in the counterfactual page, not the monitoring regression check.
 - Threshold and workflow subgroup artifacts now label unstable small groups, and threshold gap curves use supported groups when possible.
 - Headline artifacts distinguish TPR difference to the selection-rate reference group from supported max-min TPR gap reduction.
+- Release audit fixes added final assisted-score consistency after escalation/automation acceptance, a separate human-only review-time proxy, explicit automation-bias denominators, support-violation threshold semantics, true outcome-stratified bootstrap intervals, and an actual scoring-path leakage regression test for audit-only fields.
 
 ## 9. Validation Evidence
 
@@ -294,6 +296,7 @@ Final validation run with `.venv` Python 3.12:
 - Browser render smoke -> passed; home page and all seven page routes rendered with disclosure and no Streamlit exceptions. Final home-page smoke had no console warnings after replacing deprecated `use_container_width` calls.
 - `git commit -m "Build synthetic human-AI fairness audit lab"` -> passed; local commit `3e076cc` on branch `codex/build-audit-lab`.
 - `git push -u origin codex/build-audit-lab` -> failed because HTTPS GitHub authentication was unavailable: `could not read Username for 'https://github.com': Device not configured`.
+- Post-build release audit final validation: `.venv/bin/python scripts/generate_demo_data.py`, `.venv/bin/python scripts/build_artifacts.py`, `.venv/bin/python -m pytest -q` (`38 passed in 6.84s`), `.venv/bin/ruff check .`, `.venv/bin/ruff format --check .`, `.venv/bin/python scripts/validate_artifacts.py`, `.venv/bin/python scripts/smoke_test_app.py`, local Streamlit launch, default and 390x844 browser page smoke, and privacy/fake-URL scans all completed as recorded in `.agent/EXEC_PLAN_RELEASE_AUDIT.md`.
 
 ## 10. Remaining Risks and Handoff
 
@@ -302,6 +305,7 @@ Known risks:
 - dependency installation required approved network access and succeeded in `.venv`;
 - full artifact build is intentionally slower because 500-replicate bootstrap intervals and paired counterfactual suites are precomputed offline;
 - pushing to GitHub and external Streamlit deployment still require user authentication, so the repository is locally committed and deploy-ready but no remote branch or live URL is claimed.
+- post-audit recommendation is ready with stated limitations: no external deployment or remote CI run verified, local `python` is unavailable on this host, full artifact rebuild is offline and multi-minute, and wide dataframes rely on horizontal scrolling.
 
 Next action:
 

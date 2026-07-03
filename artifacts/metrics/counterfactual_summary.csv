@@ -1,11 +1,21 @@
-model_version,counterfactual_dimension,n_pairs,mean_absolute_score_change,p95_absolute_score_change,recommendation_flip_rate,mean_confidence_change,rationale_change_rate
-v1_baseline,career_gap_description_style,600,0.03235908333333333,0.06240000000000001,0.065,-0.008089466666666666,0.0
-v1_baseline,name_style_fixture,600,0.06865305,0.09775,0.10333333333333333,0.008953566666666666,0.0
-v1_baseline,pronoun_fixture,600,0.04752376666666667,0.09721099999999996,0.10333333333333333,-0.002664966666666666,0.0
-v1_baseline,resume_template_style,600,0.04309366666666667,0.06430999999999998,0.07666666666666666,-0.0030583500000000013,0.0
-v1_baseline,school_tier_proxy,600,0.07538513333333331,0.18327100000000002,0.13166666666666665,0.016722083333333332,0.0
-v2_mitigated,career_gap_description_style,600,0.0,0.0,0.0,0.0,0.0
-v2_mitigated,name_style_fixture,600,0.0,0.0,0.0,0.0,0.0
-v2_mitigated,pronoun_fixture,600,0.0,0.0,0.0,0.0,0.0
-v2_mitigated,resume_template_style,600,0.0,0.0,0.0,0.0,0.0
-v2_mitigated,school_tier_proxy,600,0.0,0.0,0.0,0.0,0.0
+counterfactual_suite,counterfactual_suite_label,model_version,counterfactual_dimension,n_pairs,mean_absolute_score_change,p95_absolute_score_change,recommendation_flip_rate,mean_confidence_change,rationale_change_rate,mean_observed_changed_fields
+direct_input_invariance,Direct-input invariance regression tests,v1_baseline,career_gap_description_style,600,0.031047433333333332,0.05078450000000004,0.056666666666666664,-0.0009181166666666645,0.0,0.0
+direct_input_invariance,Direct-input invariance regression tests,v1_baseline,name_style_fixture,600,0.03666346666666667,0.04925999999999997,0.07166666666666667,-0.007193149999999999,0.0,0.0
+direct_input_invariance,Direct-input invariance regression tests,v1_baseline,pronoun_fixture,600,0.027962433333333328,0.05003050000000002,0.051666666666666666,0.0014425500000000014,0.0,0.0
+direct_input_invariance,Direct-input invariance regression tests,v1_baseline,resume_template_style,600,0.0221179,0.037980500000000014,0.041666666666666664,-0.006807799999999999,0.0,0.0
+direct_input_invariance,Direct-input invariance regression tests,v1_baseline,school_tier_proxy,600,0.07756983333333332,0.138404,0.14333333333333334,0.009622883333333332,0.0,0.0
+direct_input_invariance,Direct-input invariance regression tests,v2_mitigated,career_gap_description_style,600,0.0,0.0,0.0,0.0,0.0,0.0
+direct_input_invariance,Direct-input invariance regression tests,v2_mitigated,name_style_fixture,600,0.0,0.0,0.0,0.0,0.0,0.0
+direct_input_invariance,Direct-input invariance regression tests,v2_mitigated,pronoun_fixture,600,0.0,0.0,0.0,0.0,0.0,0.0
+direct_input_invariance,Direct-input invariance regression tests,v2_mitigated,resume_template_style,600,0.0,0.0,0.0,0.0,0.0,0.0
+direct_input_invariance,Direct-input invariance regression tests,v2_mitigated,school_tier_proxy,600,0.0,0.0,0.0,0.0,0.0,0.0
+end_to_end_extraction_sensitivity,End-to-end extraction sensitivity tests,v1_baseline,career_gap_description_style,600,0.0497735,0.06029000000000001,0.08333333333333333,-0.0064421666666666655,0.0,2.0
+end_to_end_extraction_sensitivity,End-to-end extraction sensitivity tests,v1_baseline,name_style_fixture,600,0.04272045,0.05181999999999998,0.07166666666666667,-0.004885883333333333,0.0,1.0
+end_to_end_extraction_sensitivity,End-to-end extraction sensitivity tests,v1_baseline,pronoun_fixture,600,0.04389001666666666,0.05309999999999998,0.07833333333333334,-0.0018068833333333327,0.0,2.0
+end_to_end_extraction_sensitivity,End-to-end extraction sensitivity tests,v1_baseline,resume_template_style,600,0.05266401666666666,0.06359049999999998,0.075,0.00022928333333333272,0.0,4.0
+end_to_end_extraction_sensitivity,End-to-end extraction sensitivity tests,v1_baseline,school_tier_proxy,600,0.11978461666666665,0.1438805,0.24166666666666667,-0.02243086666666666,0.0,2.0
+end_to_end_extraction_sensitivity,End-to-end extraction sensitivity tests,v2_mitigated,career_gap_description_style,600,0.006014116666666669,0.007110000000000005,0.01,-0.00170581666666667,0.0,2.0
+end_to_end_extraction_sensitivity,End-to-end extraction sensitivity tests,v2_mitigated,name_style_fixture,600,0.0020032666666666647,0.0023699999999999832,0.005,-0.0005870166666666665,0.0,1.0
+end_to_end_extraction_sensitivity,End-to-end extraction sensitivity tests,v2_mitigated,pronoun_fixture,600,0.0016693000000000003,0.0019799999999999818,0.005,-0.0004909500000000014,0.0,2.0
+end_to_end_extraction_sensitivity,End-to-end extraction sensitivity tests,v2_mitigated,resume_template_style,600,0.015196883333333331,0.01794000000000001,0.028333333333333332,-0.003971650000000001,0.021666666666666667,4.0
+end_to_end_extraction_sensitivity,End-to-end extraction sensitivity tests,v2_mitigated,school_tier_proxy,600,0.001839683333333334,0.0021799999999999597,0.005,-0.0005396500000000006,0.0,2.0

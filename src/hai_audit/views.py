@@ -50,8 +50,14 @@ def render_executive_summary() -> None:
     cols[0].metric("Synthetic applicants", f"{headline['sample_size']:,}")
     cols[1].metric("V1 model AUC", ui.dec(headline["v1_model_auc"]))
     cols[2].metric("V2 model AUC", ui.dec(headline["v2_model_auc"]))
-    cols[3].metric("Largest v1 TPR gap", ui.pct(abs(headline["principal_intersectional_tpr_gap"])))
-    cols[4].metric("V2 CF flip rate", ui.pct(headline["v2_counterfactual_flip_rate"]))
+    cols[3].metric(
+        "Supported v1 max-min TPR gap",
+        ui.pct(headline["principal_intersectional_tpr_gap"]),
+    )
+    cols[4].metric(
+        "V2 direct CF flip rate",
+        ui.pct(headline["v2_direct_counterfactual_flip_rate"]),
+    )
 
     left, right = st.columns([1.15, 0.85])
     with left:
@@ -123,8 +129,11 @@ def render_data_context() -> None:
         """
         digraph {
           rankdir=LR;
-          ApplicantEvidence -> ModelScoring;
-          ApplicantEvidence -> HumanReview;
+          LatentJobSignals -> SyntheticCriterion;
+          LatentJobSignals -> ObservedEvidence;
+          DocumentFixtures -> ObservedEvidence;
+          ObservedEvidence -> ModelScoring;
+          ObservedEvidence -> HumanReview;
           ModelScoring -> AssistedReview;
           HumanReview -> AssistedReview;
           AssistedReview -> AuditMetrics;
@@ -134,20 +143,22 @@ def render_data_context() -> None:
         """
     )
 
-    cols = st.columns(3)
+    partition_label = str(applicants["data_partition"].iloc[0])
+    cols = st.columns(4)
     cols[0].metric("Applicants", f"{len(applicants):,}")
     cols[1].metric("Qualified synthetic outcome", ui.pct(applicants["qualified_outcome"].mean()))
     cols[2].metric(
         "Incomplete records", ui.pct((applicants["missingness_pattern"] != "Complete").mean())
     )
+    cols[3].metric("Displayed partition", partition_label)
 
     feature_cols = st.columns(3)
     feature_cols[0].subheader("Job-Relevant Features")
     feature_cols[0].write(pd.DataFrame({"feature": manifest["job_relevant_features"]}))
     feature_cols[1].subheader("Audit-Only Fields")
     feature_cols[1].write(pd.DataFrame({"field": manifest["audit_only_features"]}))
-    feature_cols[2].subheader("Proxy Fixtures")
-    feature_cols[2].write(pd.DataFrame({"fixture": manifest["proxy_features"]}))
+    feature_cols[2].subheader("V2 Scoring Features")
+    feature_cols[2].write(pd.DataFrame({"feature": manifest["model_v2_features"]}))
 
     st.subheader("Group Counts")
     group_counts = (
@@ -207,13 +218,13 @@ def render_subgroup_audit() -> None:
     st.caption(f"Decision mode: {mode}; grouping: {attribute}")
     cols = st.columns(3)
     if not frame.empty:
-        largest_tpr = frame.loc[frame["recall_tpr_difference"].abs().idxmax()]
-        largest_fpr = frame.loc[frame["false_positive_rate_difference"].abs().idxmax()]
+        supported = frame[frame["support_warning"] == "supported"]
+        candidate = supported if not supported.empty else frame
+        tpr_gap = candidate["recall_tpr"].max() - candidate["recall_tpr"].min()
+        fpr_gap = candidate["false_positive_rate"].max() - candidate["false_positive_rate"].min()
         min_ratio = frame.loc[frame["selection_rate_ratio"].idxmin()]
-        cols[0].metric("Largest TPR gap", ui.pct(abs(largest_tpr["recall_tpr_difference"])))
-        cols[1].metric(
-            "Largest FPR gap", ui.pct(abs(largest_fpr["false_positive_rate_difference"]))
-        )
+        cols[0].metric("Supported max-min TPR gap", ui.pct(tpr_gap))
+        cols[1].metric("Supported max-min FPR gap", ui.pct(fpr_gap))
         cols[2].metric("Lowest selection ratio", ui.dec(min_ratio["selection_rate_ratio"]))
 
     st.plotly_chart(
@@ -263,7 +274,13 @@ def render_calibration_thresholds() -> None:
     thresholds = ui.artifact_csv("artifacts/metrics/threshold_curve.csv")
 
     st.title("Calibration and Thresholds")
-    version_bins = bins[(bins["model_version"] == version) & (bins["grouping"] == "Overall")]
+    grouping_options = sorted(bins["grouping"].unique())
+    grouping = st.sidebar.selectbox("Calibration grouping", grouping_options)
+    version_bins = bins[(bins["model_version"] == version) & (bins["grouping"] == grouping)]
+    group_options = sorted(version_bins["group"].unique())
+    group = st.sidebar.selectbox("Calibration group", group_options)
+    version_bins = version_bins[version_bins["group"] == group]
+    unstable_bins = int((version_bins["support_warning"] != "supported").sum())
     fig = go.Figure()
     fig.add_trace(
         go.Scatter(
@@ -275,12 +292,14 @@ def render_calibration_thresholds() -> None:
     )
     fig.add_trace(go.Scatter(x=[0, 1], y=[0, 1], mode="lines", name="Ideal"))
     fig.update_layout(
-        title=f"Reliability diagram for {version}",
+        title=f"Reliability diagram for {version}: {grouping} = {group}",
         xaxis_title="Mean model score",
         yaxis_title="Observed synthetic outcome rate",
         margin=dict(l=20, r=20, t=60, b=40),
     )
     st.plotly_chart(fig, width="stretch")
+    if unstable_bins:
+        st.warning(f"{unstable_bins} displayed calibration bins have fewer than 30 cases.")
 
     selected = thresholds[
         (thresholds["model_version"] == version) & (thresholds["threshold"] == threshold)
@@ -342,10 +361,18 @@ def render_counterfactual_tests() -> None:
     summary = ui.artifact_csv("artifacts/metrics/counterfactual_summary.csv")
     scored = ui.artifact_csv("artifacts/metrics/counterfactual_scored.csv")
     integrity = ui.artifact_csv("artifacts/reports/counterfactual_integrity.csv")
+    suites = sorted(summary["counterfactual_suite_label"].unique())
+    suite_label = st.sidebar.selectbox("Counterfactual suite", suites)
+    suite_key = summary[summary["counterfactual_suite_label"] == suite_label][
+        "counterfactual_suite"
+    ].iloc[0]
+    summary = summary[summary["counterfactual_suite"] == suite_key]
+    scored = scored[scored["counterfactual_suite"] == suite_key]
+    integrity = integrity[integrity["counterfactual_suite"] == suite_key]
     dimensions = sorted(summary["counterfactual_dimension"].unique())
     dimension = st.sidebar.selectbox("Fixture dimension", dimensions)
 
-    st.title("Counterfactual Tests")
+    st.title(suite_label)
     frame = summary[summary["counterfactual_dimension"] == dimension]
     cols = st.columns(4)
     v1 = frame[frame["model_version"] == config.MODEL_V1].iloc[0]
@@ -375,10 +402,12 @@ def render_counterfactual_tests() -> None:
             [
                 "counterfactual_id",
                 "counterfactual_variant",
+                "counterfactual_suite_label",
                 "model_version",
                 "changed_field",
                 "baseline_value",
                 "test_value",
+                "observed_changed_fields",
                 "model_score",
                 "model_recommendation",
                 "model_rationale_summary",
@@ -411,10 +440,13 @@ def render_human_ai_workflow() -> None:
         ui.bar_chart(
             assisted,
             "model_version",
-            "harmful_override_rate",
+            "harmful_override_rate_all_cases",
             "model_version",
-            "Harmful override rate by assisted model version",
-            {"model_version": "Model version", "harmful_override_rate": "Harmful override rate"},
+            "Harmful override rate across all cases by assisted model version",
+            {
+                "model_version": "Model version",
+                "harmful_override_rate_all_cases": "Harmful override rate across all cases",
+            },
         ),
         width="stretch",
     )
@@ -432,7 +464,9 @@ def render_human_ai_workflow() -> None:
         ),
         width="stretch",
     )
-    top_groups = overrides_group.sort_values("harmful_override_rate", ascending=False).head(20)
+    top_groups = overrides_group.sort_values(
+        "harmful_override_rate_all_cases", ascending=False
+    ).head(20)
     st.subheader("Subgroup Override Quality")
     st.dataframe(top_groups, width="stretch", hide_index=True)
     st.subheader("Disagreement Matrix")

@@ -2,29 +2,29 @@
 
 ## Executive Summary
 
-In the canonical synthetic batch, model v1 has AUC 0.730 and model v2 has AUC 0.737. The largest supported v1 intersectional TPR difference is -19.3% for Nonbinary x White relative to Man x White.
+In the canonical synthetic batch, model v1 has AUC 0.736 and model v2 has AUC 0.746. The largest supported v1 intersectional max-min TPR gap is 22.6%, from Woman x Hispanic_or_Latino to Woman x Multiracial_or_Other.
 
 ## Methods
 
-The audit computes overall performance, subgroup and intersectional metrics, bootstrap intervals, calibration, threshold tradeoffs, counterfactual fixture tests, workflow override quality, and monitoring regressions.
+The audit computes model-only performance, workflow decision metrics, subgroup and intersectional diagnostics, bootstrap intervals, calibration, threshold tradeoffs, direct-input invariance tests, end-to-end extraction-sensitivity tests, workflow override quality, and monitoring regressions.
 
 ## Results
 
-V1 counterfactual recommendation flips average 9.6% across fixture dimensions, compared with 0.0% for v2.
+Direct-input recommendation flips average 7.3% for v1 and 0.0% for v2. End-to-end extraction-sensitivity flips average 11.0% for v1 and 1.1% for v2.
 
-AI assistance with v1 changes accuracy to 67.0% and has a harmful override rate of 2.6%. With v2, assisted accuracy is 66.7%, showing that oversight quality and escalation policy matter in addition to model metrics.
+AI assistance with v1 changes accuracy to 68.5% and has a harmful override rate across all cases of 2.1%. With v2, assisted accuracy is 68.2%, showing that oversight quality and escalation policy matter in addition to model metrics.
 
 ## Uncertainty
 
-Subgroup estimates include support warnings and bootstrap intervals for key gaps. Small groups are interpreted cautiously.
+Subgroup estimates include support warnings and bootstrap intervals for key gaps. The headline max-min TPR gap and v1-v2 change are bootstrapped from the held-out audit partition. Small groups are interpreted cautiously.
 
 ## Human-AI Workflow Findings
 
-AI assistance can improve some quality metrics while creating automation-bias and harmful-override risks.
+AI assistance can improve some quality metrics while creating automation-bias and harmful-override risks. Override rates in this report state whether the denominator is all cases or only override cases.
 
 ## Mitigation Comparison
 
-V2 combines proxy removal, milder missing-data handling, calibration, and escalation policy. It is not a one-click fairness fix.
+V2 combines proxy removal, stricter feature governance, calibration review, and escalation policy. It is not a one-click fairness fix.
 
 ## Residual Risks
 

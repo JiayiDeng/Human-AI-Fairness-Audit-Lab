@@ -67,5 +67,7 @@ def feature_manifest() -> dict[str, list[str]]:
         "proxy_features": config.PROXY_FEATURES,
         "model_v1_features": config.MODEL_FEATURES_V1,
         "model_v2_features": config.MODEL_FEATURES_V2,
+        "criterion_input_fields": config.CRITERION_INPUT_FIELDS,
+        "v2_forbidden_features": config.V2_FORBIDDEN_FEATURES,
         "excluded_from_models": config.AUDIT_ONLY_FEATURES,
     }

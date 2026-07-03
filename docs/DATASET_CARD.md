@@ -2,11 +2,12 @@
 
 ## Synthetic Origin
 
-The dataset is generated entirely inside this repository with seed `20260703`. It contains 2400 synthetic applicants for a fictional analytical role.
+The dataset is generated entirely inside this repository with seed `20260703`. It contains 6000 training applicants, 2000 validation applicants, 2400 held-out audit applicants, and 800 shifted monitoring applicants for a fictional analytical role.
 
 ## Schema
 
 - `applicant_id`: Synthetic applicant identifier.
+- `data_partition`: Synthetic partition label: training, validation, audit, or monitoring.
 - `model_version`: Synthetic model version label.
 - `gender_group`: Audit-only synthetic gender category.
 - `race_ethnicity_group`: Audit-only synthetic race/ethnicity category.
@@ -27,6 +28,11 @@ The dataset is generated entirely inside this repository with seed `20260703`. I
 - `career_gap_description_style`: Synthetic career-gap phrasing fixture.
 - `application_channel`: Synthetic application channel.
 - `missingness_pattern`: Synthetic missing-data pattern.
+- `latent_technical_signal`: Latent technical signal used in the synthetic criterion.
+- `latent_problem_solving_signal`: Latent problem-solving signal used in the synthetic criterion.
+- `latent_communication_signal`: Latent communication signal used in the synthetic criterion.
+- `latent_domain_signal`: Latent domain signal used in the synthetic criterion.
+- `criterion_noise`: Deterministic random noise term used in the synthetic criterion.
 - `latent_performance`: Synthetic latent performance construct.
 - `qualified_outcome`: Synthetic outcome label; not validated real performance.
 - `model_score`: Synthetic model score from 0 to 1.
@@ -35,6 +41,11 @@ The dataset is generated entirely inside this repository with seed `20260703`. I
 - `model_rationale_summary`: Template rationale summary for audit inspection.
 - `human_initial_decision`: Simulated human-only initial decision.
 - `human_final_decision`: Simulated human-only final decision.
+- `human_review_score`: Simulated human-review score; not calibrated as a model probability.
+- `human_review_time_seconds`: Synthetic human-only review-time proxy.
+- `assisted_pre_policy_score`: Human/model blended score before escalation and automation-policy rules.
+- `assisted_policy_decision`: AI-assisted policy decision after escalation/automation rules.
+- `assisted_post_policy_score`: Post-policy score for workflow inspection; not used as a calibrated probability.
 - `assisted_final_decision`: Simulated AI-assisted final decision.
 - `override_flag`: Assisted decision differs from human initial decision.
 - `appropriate_override_flag`: Override corrects a human-only error in synthetic labels.
@@ -46,9 +57,13 @@ The dataset is generated entirely inside this repository with seed `20260703`. I
 
 The generator creates audit-only gender, race/ethnicity, and age-band categories; job-relevant evidence; proxy fixtures; synthetic model outputs; and simulated reviewer decisions. Categories are not exhaustive descriptions of real identity.
 
+## Criterion Construction
+
+The synthetic outcome is generated from latent job-performance signals, role-relevant experience/certification, and deterministic random noise. Career-gap months, resume completeness, name-style fixtures, pronoun fixtures, school-tier proxy, application channel, protected/audit attributes, and other audit-only fields are not direct inputs to the synthetic criterion. Age band can correlate with years of experience in the generator; this is documented as a construct-validity caveat, not a claim about real age effects.
+
 ## Embedded Failure Modes
 
-Model v1 intentionally uses selected proxy fixtures and harsher missing-data penalties. V2 excludes identity-adjacent fixtures and reduces missing-data sensitivity.
+Model v1 intentionally uses selected proxy fixtures and harsher missing-data penalties. V2 excludes identity-adjacent fixtures, `career_gap_months`, and `resume_completeness` from scoring.
 
 ## Protected/Audit Attributes
 

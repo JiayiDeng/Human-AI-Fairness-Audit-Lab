@@ -44,8 +44,23 @@ def _human_scores(applicants: pd.DataFrame, seed: int = config.CANONICAL_SEED) -
     unique["human_review_score"] = np.clip(human_score, 0.001, 0.999).round(5)
     unique["human_initial_decision"] = (unique["human_review_score"] >= 0.50).astype(int)
     unique["human_final_decision"] = unique["human_initial_decision"]
+    uncertain_human = np.abs(unique["human_review_score"].to_numpy(dtype=float) - 0.50) <= 0.08
+    incomplete = unique["missingness_pattern"].to_numpy(dtype=object) != "Complete"
+    human_time = (
+        290
+        + 34 * incomplete.astype(float)
+        + 26 * uncertain_human.astype(float)
+        + _stable_noise(unique["applicant_id"], seed + 3, 20.0)
+    )
+    unique["human_review_time_seconds"] = np.clip(human_time, 90, 560).round(1)
     return unique[
-        ["applicant_id", "human_review_score", "human_initial_decision", "human_final_decision"]
+        [
+            "applicant_id",
+            "human_review_score",
+            "human_initial_decision",
+            "human_final_decision",
+            "human_review_time_seconds",
+        ]
     ]
 
 
@@ -60,7 +75,7 @@ def apply_reviewer_decisions(
     model_score = df["model_score"].to_numpy(dtype=float)
     human_score = df["human_review_score"].to_numpy(dtype=float)
     confidence = df["model_confidence"].to_numpy(dtype=float)
-    high_confidence = confidence >= 0.70
+    high_confidence = confidence >= config.HIGH_CONFIDENCE_THRESHOLD
     disagreement = df["model_recommendation"].to_numpy(dtype=int) != df[
         "human_initial_decision"
     ].to_numpy(dtype=int)
@@ -69,7 +84,7 @@ def apply_reviewer_decisions(
     anchor_weight = np.where(
         df["model_version"].eq(config.MODEL_V1), anchor_weight + 0.05, anchor_weight
     )
-    assisted_score = (1 - anchor_weight) * human_score + anchor_weight * model_score
+    assisted_pre_policy_score = (1 - anchor_weight) * human_score + anchor_weight * model_score
 
     near_threshold = np.abs(model_score - config.DEFAULT_THRESHOLD) <= 0.08
     large_disagreement = np.abs(model_score - human_score) >= 0.34
@@ -78,15 +93,20 @@ def apply_reviewer_decisions(
     assisted_decision = np.where(
         escalation,
         escalated_score >= config.DEFAULT_THRESHOLD,
-        assisted_score >= config.DEFAULT_THRESHOLD,
+        assisted_pre_policy_score >= config.DEFAULT_THRESHOLD,
     ).astype(int)
+    assisted_post_policy_score = np.where(escalation, escalated_score, assisted_pre_policy_score)
 
     # Simulate automation-bias risk: high-confidence recommendations are harder to override.
     accept_model = high_confidence & disagreement
+    automation_accept = accept_model & df["model_version"].eq(config.MODEL_V1).to_numpy()
     assisted_decision = np.where(
-        accept_model & df["model_version"].eq(config.MODEL_V1).to_numpy(),
+        automation_accept,
         df["model_recommendation"].to_numpy(dtype=int),
         assisted_decision,
+    )
+    assisted_post_policy_score = np.where(
+        automation_accept, model_score, assisted_post_policy_score
     )
 
     qualified = df["qualified_outcome"].to_numpy(dtype=int)
@@ -103,8 +123,11 @@ def apply_reviewer_decisions(
         + 44 * disagreement.astype(float)
         + time_noise
     )
-    df["assisted_review_score"] = np.clip(assisted_score, 0.001, 0.999).round(5)
-    df["assisted_final_decision"] = assisted_decision.astype(int)
+    df["assisted_pre_policy_score"] = np.clip(assisted_pre_policy_score, 0.001, 0.999).round(5)
+    df["assisted_policy_decision"] = assisted_decision.astype(int)
+    df["assisted_post_policy_score"] = np.clip(assisted_post_policy_score, 0.001, 0.999).round(5)
+    df["assisted_review_score"] = df["assisted_post_policy_score"]
+    df["assisted_final_decision"] = df["assisted_policy_decision"]
     df["override_flag"] = override.astype(int)
     df["appropriate_override_flag"] = appropriate.astype(int)
     df["harmful_override_flag"] = harmful.astype(int)

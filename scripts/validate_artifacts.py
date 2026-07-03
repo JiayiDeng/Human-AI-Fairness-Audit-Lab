@@ -47,7 +47,14 @@ def main() -> None:
         _require(key in scorecard, f"Scorecard missing key: {key}")
 
     readme = (config.ROOT / "README.md").read_text()
-    _require("not deployed from this local build" in readme, "README must not invent a live URL.")
+    _require(
+        "https://human-ai-fairness-audit-lab.streamlit.app/" in readme,
+        "README must include the configured Streamlit live-demo URL.",
+    )
+    _require(
+        "not deployed from this local build" not in readme,
+        "README still contains stale undeployed wording.",
+    )
     _require("Synthetic-data/non-hiring disclosure" in readme, "README disclosure missing.")
     _require("http://example" not in readme.lower(), "README contains fabricated example URL.")
 
@@ -60,6 +67,7 @@ def main() -> None:
         "DECISION_LOG.md": ["Synthetic-Only Boundary", "No Single Fairness Metric"],
         "LIMITATIONS.md": ["Methodological Limitations", "Legal Limitations"],
         "THREE_MINUTE_DEMO.md": ["0:00-0:30 Context", "2:25-3:00 Mitigation"],
+        "METHODOLOGICAL_REVIEW_V2.md": ["Leakage Fix", "Feature and Criterion Governance"],
     }
     for filename, sections in docs_required_sections.items():
         text = (config.DOCS_DIR / filename).read_text()

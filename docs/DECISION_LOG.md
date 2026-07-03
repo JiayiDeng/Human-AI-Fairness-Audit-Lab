@@ -14,7 +14,7 @@ V1 intentionally includes identity-adjacent fixtures and harsher missing-data pe
 
 ## V2 Mitigation
 
-V2 removes proxy fixtures and reduces missing-data sensitivity. It reduces counterfactual flips from 9.6% to 0.0% in the canonical synthetic artifacts.
+V2 removes proxy fixtures and problematic context fields from direct scoring. It reduces direct-input counterfactual flips from 7.3% to 0.0% in the canonical synthetic artifacts. End-to-end extraction-sensitivity flips are intentionally reported separately because observed evidence can change even when latent qualifications are fixed.
 
 ## Four-Fifths Rule Treatment
 
@@ -22,4 +22,4 @@ The four-fifths ratio is displayed as a diagnostic screen only, never as a legal
 
 ## Deployment Decision
 
-The repository is prepared for Streamlit Community Cloud. No live URL is recorded unless verified after deployment.
+The configured Streamlit Community Cloud URL is https://human-ai-fairness-audit-lab.streamlit.app/. Deployment verification must be recorded separately when external authentication is available.

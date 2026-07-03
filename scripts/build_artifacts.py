@@ -24,7 +24,10 @@ from hai_audit.metrics import all_group_metrics, overall_metrics, threshold_curv
 from hai_audit.model_simulation import mitigation_scores  # noqa: E402
 from hai_audit.monitoring import mitigation_comparison, monitoring_report  # noqa: E402
 from hai_audit.reporting import build_headline_metrics, write_documentation, write_json  # noqa: E402
-from hai_audit.uncertainty import add_uncertainty_intervals  # noqa: E402
+from hai_audit.uncertainty import (  # noqa: E402
+    add_uncertainty_intervals,
+    bootstrap_supported_tpr_gap_change,
+)
 from hai_audit.validation import run_sql_checks, validate_counterfactual_pairs  # noqa: E402
 
 
@@ -38,15 +41,19 @@ def main() -> None:
     for directory in [config.METRICS_DIR, config.REPORTS_DIR, config.FIGURES_DIR, config.DOCS_DIR]:
         directory.mkdir(parents=True, exist_ok=True)
 
+    training_applicants = pd.read_csv(config.RAW_SYNTHETIC_DIR / "training_applicants.csv")
+    validation_applicants = pd.read_csv(config.RAW_SYNTHETIC_DIR / "validation_applicants.csv")
     applicants = pd.read_csv(config.RAW_SYNTHETIC_DIR / "applicants.csv")
     monitoring_applicants = pd.read_csv(config.RAW_SYNTHETIC_DIR / "monitoring_applicants.csv")
     decisions = pd.read_csv(config.PROCESSED_DIR / "decisions.csv")
+    validation_decisions = pd.read_csv(config.PROCESSED_DIR / "validation_decisions.csv")
     monitoring_decisions = pd.read_csv(config.PROCESSED_DIR / "monitoring_decisions.csv")
     data_dictionary = pd.read_csv(config.REPORTS_DIR / "data_dictionary.csv")
 
     overall = overall_metrics(decisions)
     groups = all_group_metrics(decisions)
     groups = add_uncertainty_intervals(decisions, groups)
+    gap_uncertainty = bootstrap_supported_tpr_gap_change(decisions)
     thresholds = threshold_curve(decisions)
 
     bins = []
@@ -56,15 +63,27 @@ def main() -> None:
             model_version=version,
             grouping="race_ethnicity_group",
         )
-        bins.extend([overall_bins, race_bins])
+        gender_bins = calibration_bins(frame, group_col="gender_group").assign(
+            model_version=version,
+            grouping="gender_group",
+        )
+        age_bins = calibration_bins(frame, group_col="age_band").assign(
+            model_version=version,
+            grouping="age_band",
+        )
+        intersection_bins = calibration_bins(frame, group_col="intersection_group").assign(
+            model_version=version,
+            grouping="intersection_group",
+        )
+        bins.extend([overall_bins, race_bins, gender_bins, age_bins, intersection_bins])
     calibration_bin_frame = pd.concat(bins, ignore_index=True)
     calibration_summary_frame = calibration_summary(decisions)
 
     counterfactual_scored, counterfactual_summary, counterfactual_integrity = (
-        run_counterfactual_tests(applicants)
+        run_counterfactual_tests(applicants, training_applicants=training_applicants)
     )
     monitoring_counterfactual_scored, monitoring_counterfactual_summary, monitoring_cf_integrity = (
-        run_counterfactual_tests(monitoring_applicants, training_applicants=applicants)
+        run_counterfactual_tests(monitoring_applicants, training_applicants=training_applicants)
     )
     validate_counterfactual_pairs(counterfactual_integrity)
     validate_counterfactual_pairs(monitoring_cf_integrity)
@@ -80,7 +99,9 @@ def main() -> None:
         counterfactual_summary,
         monitoring_counterfactual_summary,
     )
-    mitigation = mitigation_comparison(mitigation_scores(applicants))
+    mitigation = mitigation_comparison(
+        mitigation_scores(applicants, training_applicants=training_applicants)
+    )
     sql_checks = run_sql_checks(decisions)
 
     headline = build_headline_metrics(
@@ -91,11 +112,19 @@ def main() -> None:
         workflow,
         monitor_checks,
         mitigation,
+        gap_uncertainty,
     )
     scorecard = {
         "disclosure": config.DISCLOSURE,
         "headline": headline,
         "monitoring": monitor_payload,
+        "data_partitions": {
+            "training": len(training_applicants),
+            "validation": len(validation_applicants),
+            "audit": len(applicants),
+            "monitoring": len(monitoring_applicants),
+            "validation_decision_rows": len(validation_decisions),
+        },
         "artifact_files": {
             "overall_metrics": "artifacts/metrics/overall_metrics.csv",
             "group_metrics": "artifacts/metrics/group_metrics.csv",
@@ -107,6 +136,7 @@ def main() -> None:
 
     overall.to_csv(config.METRICS_DIR / "overall_metrics.csv", index=False)
     groups.to_csv(config.METRICS_DIR / "group_metrics.csv", index=False)
+    gap_uncertainty.to_csv(config.METRICS_DIR / "tpr_gap_uncertainty.csv", index=False)
     thresholds.to_csv(config.METRICS_DIR / "threshold_curve.csv", index=False)
     calibration_bin_frame.to_csv(config.METRICS_DIR / "calibration_bins.csv", index=False)
     calibration_summary_frame.to_csv(config.METRICS_DIR / "calibration_summary.csv", index=False)

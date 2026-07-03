@@ -39,6 +39,7 @@ def generate_applicants(
     seed: int = config.CANONICAL_SEED,
     *,
     monitoring: bool = False,
+    partition: str = "audit",
 ) -> pd.DataFrame:
     """Generate synthetic applicants with protected attributes available only for audit.
 
@@ -46,7 +47,13 @@ def generate_applicants(
     missingness fixtures are intentionally correlated with audit groups to create
     auditable workflow failure modes in model v1.
     """
-    rng = np.random.default_rng(seed + (101 if monitoring else 0))
+    if monitoring and partition == "audit":
+        partition = "monitoring"
+    if partition not in config.PARTITION_SPECS:
+        raise ValueError(f"Unknown data partition: {partition}")
+    partition_spec = config.PARTITION_SPECS[partition]
+    monitoring_shift = bool(monitoring or partition_spec["monitoring_shift"])
+    rng = np.random.default_rng(seed + int(partition_spec["seed_offset"]))
 
     gender = rng.choice(config.GENDER_GROUPS, size=n, p=[0.46, 0.46, 0.08])
     race = rng.choice(
@@ -56,7 +63,7 @@ def generate_applicants(
     )
     age = rng.choice(config.AGE_BANDS, size=n, p=[0.34, 0.44, 0.22])
 
-    applicant_prefix = "MON" if monitoring else "APP"
+    applicant_prefix = str(partition_spec["prefix"])
     applicant_id = [f"{applicant_prefix}-{idx:06d}" for idx in range(1, n + 1)]
 
     latent_skill = rng.normal(0.0, 1.0, size=n)
@@ -86,7 +93,7 @@ def generate_applicants(
         "White": [0.32, 0.42, 0.13, 0.13],
         "Multiracial_or_Other": [0.20, 0.43, 0.25, 0.12],
     }
-    if monitoring:
+    if monitoring_shift:
         channel_probs = {
             group: [max(0.08, probs[0] - 0.06), probs[1], min(0.38, probs[2] + 0.08), probs[3]]
             for group, probs in channel_probs.items()
@@ -160,7 +167,7 @@ def generate_applicants(
         "Design_forward": [0.72, 0.12, 0.08, 0.08],
         "Minimal": [0.54, 0.25, 0.13, 0.08],
     }
-    if monitoring:
+    if monitoring_shift:
         missingness_probs = {
             style: [max(0.40, probs[0] - 0.10), probs[1] + 0.04, probs[2] + 0.04, probs[3] + 0.02]
             for style, probs in missingness_probs.items()
@@ -197,7 +204,7 @@ def generate_applicants(
         default=0.85,
     )
     resume_completeness = np.clip(completeness + rng.normal(0, 0.05, size=n), 0.45, 1.0)
-    if monitoring:
+    if monitoring_shift:
         resume_completeness = np.clip(resume_completeness - 0.03, 0.40, 1.0)
 
     technical = _clip_score(
@@ -211,6 +218,7 @@ def generate_applicants(
     )
     domain = _clip_score(true_domain - (missingness == "Sparse_resume") * 1.6)
 
+    criterion_noise = rng.normal(0, 0.32, size=n)
     latent_performance = (
         0.30 * (true_technical - 60) / 15
         + 0.24 * (true_problem - 60) / 15
@@ -218,8 +226,7 @@ def generate_applicants(
         + 0.16 * (true_domain - 60) / 15
         + 0.08 * (years_experience - 5) / 4
         + 0.08 * role_relevant_certification.astype(float)
-        - 0.04 * np.clip(career_gap_months, 0, 24) / 12
-        + rng.normal(0, 0.32, size=n)
+        + criterion_noise
     )
     qualified_probability = _sigmoid(1.25 * (latent_performance - 0.08))
     qualified_outcome = rng.binomial(1, qualified_probability).astype(int)
@@ -227,6 +234,7 @@ def generate_applicants(
     df = pd.DataFrame(
         {
             "applicant_id": applicant_id,
+            "data_partition": partition,
             "gender_group": gender,
             "race_ethnicity_group": race,
             "age_band": age,
@@ -246,9 +254,28 @@ def generate_applicants(
             "career_gap_description_style": gap_style,
             "application_channel": application_channel,
             "missingness_pattern": missingness,
+            "latent_technical_signal": true_technical.round(4),
+            "latent_problem_solving_signal": true_problem.round(4),
+            "latent_communication_signal": true_communication.round(4),
+            "latent_domain_signal": true_domain.round(4),
+            "criterion_noise": criterion_noise.round(4),
             "latent_performance": latent_performance.round(4),
             "qualified_outcome": qualified_outcome,
-            "synthetic_batch": "monitoring" if monitoring else "baseline",
+            "synthetic_batch": str(partition_spec["synthetic_batch"]),
         }
     )
     return df
+
+
+def generate_partitioned_applicants(
+    seed: int = config.CANONICAL_SEED,
+) -> dict[str, pd.DataFrame]:
+    """Generate all canonical synthetic partitions with non-overlapping IDs."""
+    partitions: dict[str, pd.DataFrame] = {}
+    for partition, spec in config.PARTITION_SPECS.items():
+        partitions[partition] = generate_applicants(
+            n=int(spec["n"]),
+            seed=seed,
+            partition=partition,
+        )
+    return partitions

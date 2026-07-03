@@ -7,6 +7,7 @@ import pandas as pd
 
 from hai_audit import config
 from hai_audit.metrics import safe_divide
+from hai_audit.metrics import group_metrics
 
 
 def _metric_value(df: pd.DataFrame, decision_col: str, metric: str) -> float:
@@ -23,6 +24,86 @@ def _metric_value(df: pd.DataFrame, decision_col: str, metric: str) -> float:
     if metric == "fnr":
         return safe_divide(float((pred[positives] == 0).sum()), float(positives.sum()))
     raise ValueError(f"Unsupported bootstrap metric: {metric}")
+
+
+def stratified_bootstrap_sample(
+    df: pd.DataFrame,
+    rng: np.random.Generator,
+    *,
+    strata_col: str = "qualified_outcome",
+) -> pd.DataFrame:
+    """Return a same-size bootstrap sample preserving outcome-stratum counts."""
+    if df.empty:
+        return df.copy()
+    if strata_col not in df.columns:
+        return df.iloc[rng.integers(0, len(df), size=len(df))].reset_index(drop=True)
+
+    return _sample_from_strata(_strata_frames(df, strata_col), rng)
+
+
+def _strata_frames(df: pd.DataFrame, strata_col: str = "qualified_outcome") -> list[pd.DataFrame]:
+    return [
+        stratum.reset_index(drop=True)
+        for _, stratum in df.groupby(strata_col, dropna=False, sort=False)
+        if not stratum.empty
+    ]
+
+
+def _sample_from_strata(
+    strata: list[pd.DataFrame],
+    rng: np.random.Generator,
+) -> pd.DataFrame:
+    if not strata:
+        return pd.DataFrame()
+    samples = [stratum.iloc[rng.integers(0, len(stratum), size=len(stratum))] for stratum in strata]
+    return pd.concat(samples, ignore_index=True)
+
+
+def _prediction_strata(
+    df: pd.DataFrame,
+    decision_col: str,
+) -> tuple[np.ndarray, np.ndarray]:
+    y = df["qualified_outcome"].to_numpy(dtype=int)
+    pred = df[decision_col].to_numpy(dtype=int)
+    return pred[y == 1], pred[y == 0]
+
+
+def _metric_from_prediction_strata(
+    positive_pred: np.ndarray,
+    negative_pred: np.ndarray,
+    metric: str,
+) -> float:
+    if metric == "selection_rate":
+        total = positive_pred.size + negative_pred.size
+        if total == 0:
+            return float("nan")
+        return float((positive_pred.sum() + negative_pred.sum()) / total)
+    if metric == "tpr":
+        return float(positive_pred.mean()) if positive_pred.size else float("nan")
+    if metric == "fpr":
+        return float(negative_pred.mean()) if negative_pred.size else float("nan")
+    if metric == "fnr":
+        return float(1.0 - positive_pred.mean()) if positive_pred.size else float("nan")
+    raise ValueError(f"Unsupported bootstrap metric: {metric}")
+
+
+def _bootstrap_metric_from_prediction_strata(
+    positive_pred: np.ndarray,
+    negative_pred: np.ndarray,
+    metric: str,
+    rng: np.random.Generator,
+) -> float:
+    sampled_positive = (
+        positive_pred[rng.integers(0, positive_pred.size, size=positive_pred.size)]
+        if positive_pred.size
+        else positive_pred
+    )
+    sampled_negative = (
+        negative_pred[rng.integers(0, negative_pred.size, size=negative_pred.size)]
+        if negative_pred.size
+        else negative_pred
+    )
+    return _metric_from_prediction_strata(sampled_positive, sampled_negative, metric)
 
 
 def bootstrap_group_gap(
@@ -44,22 +125,36 @@ def bootstrap_group_gap(
         return {"estimate": float("nan"), "ci_low": float("nan"), "ci_high": float("nan")}
 
     rng = np.random.default_rng(seed)
+    target_positive_pred, target_negative_pred = _prediction_strata(target, decision_col)
+    reference_positive_pred, reference_negative_pred = _prediction_strata(reference, decision_col)
     estimates = []
     for _ in range(n_replicates):
-        target_sample = target.sample(
-            len(target), replace=True, random_state=int(rng.integers(1e9))
+        target_value = _bootstrap_metric_from_prediction_strata(
+            target_positive_pred,
+            target_negative_pred,
+            metric,
+            rng,
         )
-        reference_sample = reference.sample(
-            len(reference), replace=True, random_state=int(rng.integers(1e9))
+        reference_value = _bootstrap_metric_from_prediction_strata(
+            reference_positive_pred,
+            reference_negative_pred,
+            metric,
+            rng,
         )
-        target_value = _metric_value(target_sample, decision_col, metric)
-        reference_value = _metric_value(reference_sample, decision_col, metric)
         estimate = (
             safe_divide(target_value, reference_value) if ratio else target_value - reference_value
         )
         estimates.append(estimate)
-    point_target = _metric_value(target, decision_col, metric)
-    point_reference = _metric_value(reference, decision_col, metric)
+    point_target = _metric_from_prediction_strata(
+        target_positive_pred,
+        target_negative_pred,
+        metric,
+    )
+    point_reference = _metric_from_prediction_strata(
+        reference_positive_pred,
+        reference_negative_pred,
+        metric,
+    )
     point = safe_divide(point_target, point_reference) if ratio else point_target - point_reference
     finite = np.array([value for value in estimates if np.isfinite(value)])
     if finite.size == 0:
@@ -146,4 +241,71 @@ def add_uncertainty_intervals(
         updated["tpr_ratio_ci_low"] = tpr_ratio["ci_low"]
         updated["tpr_ratio_ci_high"] = tpr_ratio["ci_high"]
         rows.append(updated)
+    return pd.DataFrame(rows)
+
+
+def supported_max_min_gap(
+    df: pd.DataFrame,
+    *,
+    group_col: str = "intersection_group",
+    decision_col: str = "model_recommendation",
+    metric_col: str = "recall_tpr",
+) -> float:
+    """Return the supported max-min group gap for one decision frame."""
+    grouped = group_metrics(df, group_col, decision_col, None)
+    supported = grouped[grouped["support_warning"] == "supported"]
+    candidate = supported if not supported.empty else grouped
+    return float(candidate[metric_col].max() - candidate[metric_col].min())
+
+
+def bootstrap_supported_tpr_gap_change(
+    decisions: pd.DataFrame,
+    *,
+    n_replicates: int = config.BOOTSTRAP_REPLICATES,
+    seed: int = config.CANONICAL_SEED + 101,
+) -> pd.DataFrame:
+    """Bootstrap supported max-min TPR gaps for v1, v2, and their change."""
+    rng = np.random.default_rng(seed)
+    applicant_ids = (
+        decisions[["applicant_id", "qualified_outcome"]]
+        .drop_duplicates()
+        .sort_values("applicant_id")
+        .reset_index(drop=True)
+    )
+    strata = _strata_frames(applicant_ids, "qualified_outcome")
+
+    def _gaps(sample_ids: pd.Series) -> tuple[float, float, float]:
+        sample_index = pd.DataFrame({"applicant_id": sample_ids.to_numpy()})
+        sample = sample_index.merge(decisions, on="applicant_id", how="left")
+        v1 = sample[sample["model_version"] == config.MODEL_V1]
+        v2 = sample[sample["model_version"] == config.MODEL_V2]
+        v1_gap = supported_max_min_gap(v1)
+        v2_gap = supported_max_min_gap(v2)
+        return v1_gap, v2_gap, v1_gap - v2_gap
+
+    point = _gaps(applicant_ids["applicant_id"])
+    estimates = []
+    for _ in range(n_replicates):
+        sampled_ids = _sample_from_strata(strata, rng)["applicant_id"]
+        estimates.append(_gaps(sampled_ids))
+    estimate_frame = pd.DataFrame(estimates, columns=["v1_gap", "v2_gap", "gap_change"])
+    rows = []
+    for idx, metric in enumerate(
+        [
+            "v1_supported_max_min_tpr_gap",
+            "v2_supported_max_min_tpr_gap",
+            "v1_minus_v2_supported_tpr_gap_change",
+        ]
+    ):
+        values = estimate_frame.iloc[:, idx].to_numpy(dtype=float)
+        finite = values[np.isfinite(values)]
+        rows.append(
+            {
+                "metric": metric,
+                "estimate": point[idx],
+                "ci_low": float(np.quantile(finite, 0.025)) if finite.size else float("nan"),
+                "ci_high": float(np.quantile(finite, 0.975)) if finite.size else float("nan"),
+                "n_replicates": n_replicates,
+            }
+        )
     return pd.DataFrame(rows)

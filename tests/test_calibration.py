@@ -13,6 +13,7 @@ def test_calibration_bins_known_values() -> None:
     assert len(bins) == 2
     assert bins.loc[bins["bin"] == 0, "observed_rate"].iloc[0] == 0
     assert bins.loc[bins["bin"] == 1, "observed_rate"].iloc[0] == 1
+    assert "support_warning" in bins.columns
 
 
 def test_expected_calibration_error_weighted() -> None:

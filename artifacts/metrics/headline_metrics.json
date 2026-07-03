@@ -1,33 +1,59 @@
 {
-  "assisted_v1_accuracy": 0.67,
-  "assisted_v1_harmful_override_rate": 0.02625,
-  "assisted_v2_accuracy": 0.6670833333333334,
-  "assisted_v2_harmful_override_rate": 0.018333333333333333,
+  "assisted_v1_accuracy": 0.6845833333333333,
+  "assisted_v1_harmful_override_rate": 0.020833333333333332,
+  "assisted_v2_accuracy": 0.6816666666666666,
+  "assisted_v2_harmful_override_rate": 0.014166666666666666,
   "generated_narrative": {
-    "confirmed": "In the canonical synthetic batch, model v1 has AUC 0.730 and model v2 has AUC 0.737. The largest supported v1 intersectional TPR difference is -19.3% for Nonbinary x White relative to Man x White.",
-    "counterfactual": "V1 counterfactual recommendation flips average 9.6% across fixture dimensions, compared with 0.0% for v2.",
+    "confirmed": "In the canonical synthetic batch, model v1 has AUC 0.736 and model v2 has AUC 0.746. The largest supported v1 intersectional max-min TPR gap is 22.6%, from Woman x Hispanic_or_Latino to Woman x Multiracial_or_Other.",
+    "counterfactual": "Direct-input recommendation flips average 7.3% for v1 and 0.0% for v2. End-to-end extraction-sensitivity flips average 11.0% for v1 and 1.1% for v2.",
     "not_established": "These synthetic results do not establish real-world discrimination, legal compliance, causation, or protected-characteristic inference.",
     "plausible_explanation": "The generator intentionally makes v1 sensitive to school-tier, template, name-style, pronoun, channel, and missingness fixtures. V2 removes those identity-adjacent fixtures and applies milder missing-data handling, which is consistent with the lower counterfactual flip rate.",
     "recommended_next_evidence": "A real deployment would need criterion validation, qualitative review of workflow causes, accessibility review, monitoring on production-like data, and governance approval before use in any high-impact setting.",
-    "workflow": "AI assistance with v1 changes accuracy to 67.0% and has a harmful override rate of 2.6%. With v2, assisted accuracy is 66.7%, showing that oversight quality and escalation policy matter in addition to model metrics."
+    "workflow": "AI assistance with v1 changes accuracy to 68.5% and has a harmful override rate across all cases of 2.1%. With v2, assisted accuracy is 68.2%, showing that oversight quality and escalation policy matter in addition to model metrics."
   },
+  "monitoring_sample_size": 800,
   "monitoring_warn_count": 4,
-  "principal_intersectional_group": "Nonbinary x White",
-  "principal_intersectional_tpr_difference_to_selection_reference": -0.19297377535873328,
-  "principal_intersectional_tpr_gap": -0.19297377535873328,
-  "principal_reference_group": "Man x White",
+  "principal_intersectional_group": "Woman x Hispanic_or_Latino",
+  "principal_intersectional_max_tpr_group": "Woman x Multiracial_or_Other",
+  "principal_intersectional_min_tpr_group": "Woman x Hispanic_or_Latino",
+  "principal_intersectional_tpr_difference_to_selection_reference": -0.2262485481997677,
+  "principal_intersectional_tpr_gap": 0.2262485481997677,
+  "principal_reference_group": "Woman x Multiracial_or_Other",
   "sample_size": 2400,
-  "supported_tpr_gap_reduction": 0.43248921078863506,
+  "supported_tpr_gap_reduction": 0.44455852156057485,
   "synthetic_seed": 20260703,
-  "v1_counterfactual_flip_rate": 0.096,
-  "v1_expected_calibration_error": 0.02927878333333334,
-  "v1_model_accuracy": 0.66,
-  "v1_model_auc": 0.7301230215645604,
-  "v1_supported_max_min_tpr_gap": 0.2716857610474631,
+  "tpr_gap_uncertainty": {
+    "v1_minus_v2_supported_tpr_gap_change": {
+      "ci_high": 0.14906193963714798,
+      "ci_low": -0.022878293646089023,
+      "estimate": 0.10058072009291519
+    },
+    "v1_supported_max_min_tpr_gap": {
+      "ci_high": 0.5327635941644558,
+      "ci_low": 0.1506470717047239,
+      "estimate": 0.2262485481997677
+    },
+    "v2_supported_max_min_tpr_gap": {
+      "ci_high": 0.48111439062725825,
+      "ci_low": 0.10712509712509714,
+      "estimate": 0.1256678281068525
+    }
+  },
+  "training_sample_size": 6000,
+  "v1_counterfactual_flip_rate": 0.073,
+  "v1_direct_counterfactual_flip_rate": 0.073,
+  "v1_end_to_end_counterfactual_flip_rate": 0.11000000000000001,
+  "v1_expected_calibration_error": 0.022388216666666672,
+  "v1_model_accuracy": 0.6858333333333333,
+  "v1_model_auc": 0.7357033321167161,
+  "v1_supported_max_min_tpr_gap": 0.2262485481997677,
   "v2_counterfactual_flip_rate": 0.0,
-  "v2_expected_calibration_error": 0.0254626875,
-  "v2_mitigation_supported_tpr_gap": 0.1541846006695361,
-  "v2_model_accuracy": 0.6716666666666666,
-  "v2_model_auc": 0.7369319409788395,
-  "v2_supported_max_min_tpr_gap": 0.1541846006695361
+  "v2_direct_counterfactual_flip_rate": 0.0,
+  "v2_end_to_end_counterfactual_flip_rate": 0.010666666666666666,
+  "v2_expected_calibration_error": 0.027800362500000012,
+  "v2_mitigation_supported_tpr_gap": 0.1256678281068525,
+  "v2_model_accuracy": 0.6891666666666667,
+  "v2_model_auc": 0.7464456384269986,
+  "v2_supported_max_min_tpr_gap": 0.1256678281068525,
+  "validation_sample_size": 2000
 }

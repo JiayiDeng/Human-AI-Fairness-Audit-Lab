@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
@@ -11,6 +13,17 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from hai_audit import config
+
+
+@dataclass(frozen=True)
+class ModelBundle:
+    """Training-fit model objects and metadata used for deterministic scoring."""
+
+    model_v1: Pipeline
+    model_v2: Pipeline
+    training_row_count: int
+    training_partition: str
+    threshold: float
 
 
 def _sigmoid(values: np.ndarray) -> np.ndarray:
@@ -115,12 +128,23 @@ def _rationale(score: np.ndarray, version: str, df: pd.DataFrame) -> list[str]:
     return rationales
 
 
-def _fit_and_score(
+def _assert_training_partition(training_applicants: pd.DataFrame) -> None:
+    if "data_partition" not in training_applicants.columns:
+        raise ValueError("Training applicants must include a data_partition column.")
+    observed = set(training_applicants["data_partition"].astype(str).unique())
+    if observed != {"training"}:
+        raise ValueError(
+            "Model fitting is restricted to the training partition; "
+            f"observed partitions: {sorted(observed)}"
+        )
+
+
+def train_model_bundle(
     training_applicants: pd.DataFrame,
-    target_applicants: pd.DataFrame,
-    threshold: float,
-) -> pd.DataFrame:
-    """Fit deterministic scoring fixtures on training data and score target rows."""
+    threshold: float = config.DEFAULT_THRESHOLD,
+) -> ModelBundle:
+    """Fit deterministic scoring fixtures on training data only."""
+    _assert_training_partition(training_applicants)
     categorical_v1 = config.PROXY_FEATURES
     model_v1 = _pipeline(config.MODEL_FEATURES_V1, categorical_v1)
     model_v2 = _pipeline(config.MODEL_FEATURES_V2, [])
@@ -128,15 +152,27 @@ def _fit_and_score(
 
     model_v1.fit(training_applicants[config.MODEL_FEATURES_V1], y)
     model_v2.fit(training_applicants[config.MODEL_FEATURES_V2], y)
+    return ModelBundle(
+        model_v1=model_v1,
+        model_v2=model_v2,
+        training_row_count=len(training_applicants),
+        training_partition="training",
+        threshold=threshold,
+    )
 
-    raw_v1 = model_v1.predict_proba(target_applicants[config.MODEL_FEATURES_V1])[:, 1]
-    raw_v2 = model_v2.predict_proba(target_applicants[config.MODEL_FEATURES_V2])[:, 1]
+
+def score_with_model_bundle(
+    bundle: ModelBundle,
+    target_applicants: pd.DataFrame,
+    threshold: float | None = None,
+) -> pd.DataFrame:
+    """Score target applicants with a previously training-fit model bundle."""
+    threshold = bundle.threshold if threshold is None else threshold
+    raw_v1 = bundle.model_v1.predict_proba(target_applicants[config.MODEL_FEATURES_V1])[:, 1]
+    raw_v2 = bundle.model_v2.predict_proba(target_applicants[config.MODEL_FEATURES_V2])[:, 1]
 
     score_v1 = _sigmoid(0.94 * _logit(raw_v1) + _proxy_offset(target_applicants))
-    score_v2 = _sigmoid(
-        0.88 * _logit(raw_v2)
-        + 0.12 * (target_applicants["resume_completeness"].to_numpy(dtype=float) - 0.82)
-    )
+    score_v2 = _sigmoid(0.90 * _logit(raw_v2))
     score_v2 = np.clip(0.96 * score_v2 + 0.02, 0.001, 0.999)
 
     frames = []
@@ -149,6 +185,8 @@ def _fit_and_score(
         frame["model_rationale_summary"] = _rationale(scores, version, target_applicants)
         frame["model_threshold"] = threshold
         frame["model_timestamp_fixture"] = "2026-07-03T09:00:00Z"
+        frame["training_partition"] = bundle.training_partition
+        frame["training_row_count"] = bundle.training_row_count
         frames.append(frame)
     return pd.concat(frames, ignore_index=True)
 
@@ -157,8 +195,13 @@ def score_model_versions(
     applicants: pd.DataFrame,
     threshold: float = config.DEFAULT_THRESHOLD,
 ) -> pd.DataFrame:
-    """Score applicants for model v1 and v2 and return a long decision frame."""
-    return _fit_and_score(applicants, applicants, threshold)
+    """Score a target frame only when it is explicitly the training partition.
+
+    This compatibility helper is retained for small examples, but it refuses to
+    fit on audit, validation, or monitoring partitions.
+    """
+    bundle = train_model_bundle(applicants, threshold=threshold)
+    return score_with_model_bundle(bundle, applicants, threshold=threshold)
 
 
 def score_model_versions_with_training(
@@ -166,8 +209,9 @@ def score_model_versions_with_training(
     target_applicants: pd.DataFrame,
     threshold: float = config.DEFAULT_THRESHOLD,
 ) -> pd.DataFrame:
-    """Score target applicants with scoring fixtures trained on the baseline batch."""
-    return _fit_and_score(training_applicants, target_applicants, threshold)
+    """Score target applicants with scoring fixtures trained on the training partition."""
+    bundle = train_model_bundle(training_applicants, threshold=threshold)
+    return score_with_model_bundle(bundle, target_applicants, threshold=threshold)
 
 
 def score_counterfactual_frame(
@@ -175,15 +219,22 @@ def score_counterfactual_frame(
     counterfactual_applicants: pd.DataFrame,
     threshold: float = config.DEFAULT_THRESHOLD,
 ) -> pd.DataFrame:
-    """Fit on baseline applicants and score a counterfactual frame."""
+    """Fit on training applicants and score a counterfactual frame."""
     return score_model_versions_with_training(
         training_applicants, counterfactual_applicants, threshold=threshold
     )
 
 
-def mitigation_scores(applicants: pd.DataFrame) -> pd.DataFrame:
+def mitigation_scores(
+    applicants: pd.DataFrame,
+    *,
+    training_applicants: pd.DataFrame | None = None,
+) -> pd.DataFrame:
     """Create transparent score variants for mitigation comparison."""
-    scored = score_model_versions(applicants)
+    if training_applicants is None:
+        scored = score_model_versions(applicants)
+    else:
+        scored = score_model_versions_with_training(training_applicants, applicants)
     v1 = scored[scored["model_version"] == config.MODEL_V1].copy()
     v2 = scored[scored["model_version"] == config.MODEL_V2].copy()
     base_v1 = v1["model_score"].to_numpy(dtype=float)

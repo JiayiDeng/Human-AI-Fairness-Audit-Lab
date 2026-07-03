@@ -74,6 +74,18 @@ def run_sql_checks(
             ",".join(protected_in_models),
         )
     )
+    v2_forbidden = sorted(
+        set(config.V2_FORBIDDEN_FEATURES).intersection(manifest["model_v2_features"])
+    )
+    checks.append(
+        _check(
+            "v2_forbidden_fields_excluded_from_model_manifest",
+            not v2_forbidden,
+            ",".join(v2_forbidden),
+        )
+    )
+    partitions = sorted(decisions["data_partition"].astype(str).unique())
+    checks.append(_check("audit_decisions_only", partitions == ["audit"], ",".join(partitions)))
     return pd.DataFrame(checks)
 
 
@@ -112,6 +124,7 @@ def validate_required_artifacts(root: Path = config.ROOT) -> pd.DataFrame:
         root / "docs/DECISION_LOG.md",
         root / "docs/LIMITATIONS.md",
         root / "docs/THREE_MINUTE_DEMO.md",
+        root / "docs/METHODOLOGICAL_REVIEW_V2.md",
         root / "artifacts/reports/scorecard.json",
         root / "artifacts/reports/monitoring_report.json",
         root / "artifacts/metrics/headline_metrics.json",

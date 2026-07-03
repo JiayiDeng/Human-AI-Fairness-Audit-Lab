@@ -5,3 +5,5 @@ missing_required_fields,pass,0
 expected_row_count,pass,4800
 allowed_model_versions,pass,0
 audit_only_fields_excluded_from_model_manifest,pass,
+v2_forbidden_fields_excluded_from_model_manifest,pass,
+audit_decisions_only,pass,audit

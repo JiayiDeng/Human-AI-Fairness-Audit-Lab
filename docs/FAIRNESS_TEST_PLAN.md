@@ -20,9 +20,13 @@ V1 may show proxy sensitivity, calibration differences, error-rate gaps, and aut
 
 Applicant-level synthetic records and model-version-level workflow decisions.
 
+## Partitions
+
+Models are fit on the training partition only. Validation supports calibration and policy review. Headline findings use the held-out audit partition. Monitoring uses a shifted synthetic batch scored with the frozen training-fit models.
+
 ## Metrics and Rationale
 
-Selection rate, accuracy, precision, TPR, FPR, FNR, calibration, counterfactual flips, overrides, escalation, and review-time proxy are used because they distinguish outcome disparity, error disparity, score meaning, and workflow behavior.
+Selection rate, accuracy, precision, TPR, FPR, FNR, model-only calibration, direct-input counterfactual flips, end-to-end extraction-sensitivity flips, overrides, escalation, and review-time proxy are used because they distinguish outcome disparity, error disparity, score meaning, and workflow behavior.
 
 ## Reference Groups
 

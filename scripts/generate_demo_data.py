@@ -12,9 +12,10 @@ sys.path.insert(0, str(ROOT / "src"))
 import pandas as pd  # noqa: E402
 
 from hai_audit import config  # noqa: E402
-from hai_audit.data_generation import generate_applicants  # noqa: E402
+from hai_audit.data_generation import generate_partitioned_applicants  # noqa: E402
 from hai_audit.model_simulation import (  # noqa: E402
-    score_model_versions,
+    train_model_bundle,
+    score_with_model_bundle,
     score_model_versions_with_training,
 )
 from hai_audit.reviewer_simulation import apply_reviewer_decisions  # noqa: E402
@@ -26,6 +27,7 @@ def data_dictionary() -> pd.DataFrame:
     """Return a compact data dictionary for docs and downloads."""
     descriptions = {
         "applicant_id": "Synthetic applicant identifier.",
+        "data_partition": "Synthetic partition label: training, validation, audit, or monitoring.",
         "model_version": "Synthetic model version label.",
         "gender_group": "Audit-only synthetic gender category.",
         "race_ethnicity_group": "Audit-only synthetic race/ethnicity category.",
@@ -46,6 +48,11 @@ def data_dictionary() -> pd.DataFrame:
         "career_gap_description_style": "Synthetic career-gap phrasing fixture.",
         "application_channel": "Synthetic application channel.",
         "missingness_pattern": "Synthetic missing-data pattern.",
+        "latent_technical_signal": "Latent technical signal used in the synthetic criterion.",
+        "latent_problem_solving_signal": "Latent problem-solving signal used in the synthetic criterion.",
+        "latent_communication_signal": "Latent communication signal used in the synthetic criterion.",
+        "latent_domain_signal": "Latent domain signal used in the synthetic criterion.",
+        "criterion_noise": "Deterministic random noise term used in the synthetic criterion.",
         "latent_performance": "Synthetic latent performance construct.",
         "qualified_outcome": "Synthetic outcome label; not validated real performance.",
         "model_score": "Synthetic model score from 0 to 1.",
@@ -54,6 +61,11 @@ def data_dictionary() -> pd.DataFrame:
         "model_rationale_summary": "Template rationale summary for audit inspection.",
         "human_initial_decision": "Simulated human-only initial decision.",
         "human_final_decision": "Simulated human-only final decision.",
+        "human_review_score": "Simulated human-review score; not calibrated as a model probability.",
+        "human_review_time_seconds": "Synthetic human-only review-time proxy.",
+        "assisted_pre_policy_score": "Human/model blended score before escalation and automation-policy rules.",
+        "assisted_policy_decision": "AI-assisted policy decision after escalation/automation rules.",
+        "assisted_post_policy_score": "Post-policy score for workflow inspection; not used as a calibrated probability.",
         "assisted_final_decision": "Simulated AI-assisted final decision.",
         "override_flag": "Assisted decision differs from human initial decision.",
         "appropriate_override_flag": "Override corrects a human-only error in synthetic labels.",
@@ -79,24 +91,34 @@ def main() -> None:
     ]:
         directory.mkdir(parents=True, exist_ok=True)
 
-    applicants = generate_applicants()
-    monitoring_applicants = generate_applicants(
-        n=config.N_MONITORING_APPLICANTS,
-        seed=config.CANONICAL_SEED,
-        monitoring=True,
-    )
-    assert_no_real_contact_fields(applicants)
-    assert_no_real_contact_fields(monitoring_applicants)
+    partitions = generate_partitioned_applicants()
+    training_applicants = partitions["training"]
+    validation_applicants = partitions["validation"]
+    applicants = partitions["audit"]
+    monitoring_applicants = partitions["monitoring"]
+    for frame in partitions.values():
+        assert_no_real_contact_fields(frame)
 
-    scored = score_model_versions(applicants)
+    model_bundle = train_model_bundle(training_applicants)
+    validation_scored = score_with_model_bundle(model_bundle, validation_applicants)
+    validation_decisions = apply_reviewer_decisions(validation_scored)
+    scored = score_with_model_bundle(model_bundle, applicants)
     decisions = apply_reviewer_decisions(scored)
-    monitoring_scored = score_model_versions_with_training(applicants, monitoring_applicants)
+    monitoring_scored = score_model_versions_with_training(
+        training_applicants, monitoring_applicants
+    )
     monitoring_decisions = apply_reviewer_decisions(monitoring_scored)
 
+    training_applicants.to_csv(config.RAW_SYNTHETIC_DIR / "training_applicants.csv", index=False)
+    validation_applicants.to_csv(
+        config.RAW_SYNTHETIC_DIR / "validation_applicants.csv", index=False
+    )
+    applicants.to_csv(config.RAW_SYNTHETIC_DIR / "audit_applicants.csv", index=False)
     applicants.to_csv(config.RAW_SYNTHETIC_DIR / "applicants.csv", index=False)
     monitoring_applicants.to_csv(
         config.RAW_SYNTHETIC_DIR / "monitoring_applicants.csv", index=False
     )
+    validation_decisions.to_csv(config.PROCESSED_DIR / "validation_decisions.csv", index=False)
     decisions.to_csv(config.PROCESSED_DIR / "decisions.csv", index=False)
     monitoring_decisions.to_csv(config.PROCESSED_DIR / "monitoring_decisions.csv", index=False)
     data_dictionary().to_csv(config.REPORTS_DIR / "data_dictionary.csv", index=False)
@@ -111,7 +133,9 @@ def main() -> None:
 
     print(
         "Generated synthetic data: "
-        f"{len(applicants)} baseline applicants, {len(decisions)} decision rows, "
+        f"{len(training_applicants)} training applicants, "
+        f"{len(validation_applicants)} validation applicants, "
+        f"{len(applicants)} held-out audit applicants, {len(decisions)} audit decision rows, "
         f"{len(monitoring_applicants)} monitoring applicants."
     )
 

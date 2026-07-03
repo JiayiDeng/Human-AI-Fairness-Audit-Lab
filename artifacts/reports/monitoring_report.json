@@ -17,7 +17,7 @@
   "model_version": "v2_mitigated",
   "status_counts": {
     "warn": 4,
-    "within_configured_range": 8
+    "within_configured_range": 9
   },
   "summary": "Monitoring thresholds are configurable project controls, not universal standards."
 }

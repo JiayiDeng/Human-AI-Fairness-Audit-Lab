@@ -44,6 +44,7 @@ def calibration_bins(
                 "mean_score": float(group[score_col].mean()),
                 "observed_rate": float(group[outcome_col].mean()),
                 "abs_error": float(abs(group[score_col].mean() - group[outcome_col].mean())),
+                "support_warning": "unstable_bin_n<30" if len(group) < 30 else "supported",
             }
         )
     return pd.DataFrame(rows)

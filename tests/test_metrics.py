@@ -75,6 +75,18 @@ def test_overall_metrics_include_all_decision_modes(decisions: pd.DataFrame) -> 
     }
 
 
+def test_probability_metrics_only_apply_to_model_only_decisions(decisions: pd.DataFrame) -> None:
+    result = overall_metrics(decisions)
+    workflow_rows = result[
+        result["decision_mode"].isin(
+            ["human_only", "assisted_v1_baseline", "assisted_v2_mitigated"]
+        )
+    ]
+    assert workflow_rows[["roc_auc", "log_loss", "brier_score"]].isna().all().all()
+    model_rows = result[result["decision_mode"].str.startswith("model_only")]
+    assert model_rows[["roc_auc", "log_loss", "brier_score"]].notna().all().all()
+
+
 def test_all_group_metrics_include_intersections(decisions: pd.DataFrame) -> None:
     result = all_group_metrics(decisions)
     assert "intersection_group" in set(result["attribute"])

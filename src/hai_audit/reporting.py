@@ -32,6 +32,7 @@ def build_headline_metrics(
     workflow: pd.DataFrame,
     monitoring_checks: pd.DataFrame,
     mitigation: pd.DataFrame,
+    gap_uncertainty: pd.DataFrame | None = None,
 ) -> dict[str, object]:
     """Build a compact scorecard from computed artifacts."""
     v1_model = overall[overall["decision_mode"] == f"model_only_{config.MODEL_V1}"].iloc[0]
@@ -50,7 +51,8 @@ def build_headline_metrics(
     ].copy()
     supported = subgroup[subgroup["support_warning"] == "supported"]
     candidate = supported if not supported.empty else subgroup
-    principal = candidate.loc[candidate["recall_tpr_difference"].abs().idxmax()]
+    min_tpr = candidate.loc[candidate["recall_tpr"].idxmin()]
+    max_tpr = candidate.loc[candidate["recall_tpr"].idxmax()]
     v1_supported_tpr_gap = float(candidate["recall_tpr"].max() - candidate["recall_tpr"].min())
     v2_subgroup = group_metrics[
         (group_metrics["decision_mode"] == f"model_only_{config.MODEL_V2}")
@@ -62,10 +64,18 @@ def build_headline_metrics(
         v2_candidate["recall_tpr"].max() - v2_candidate["recall_tpr"].min()
     )
 
-    v1_cf = counterfactual_summary[counterfactual_summary["model_version"] == config.MODEL_V1][
+    direct_cf = _counterfactual_suite(counterfactual_summary, "direct_input_invariance")
+    e2e_cf = _counterfactual_suite(counterfactual_summary, "end_to_end_extraction_sensitivity")
+    v1_cf = direct_cf[direct_cf["model_version"] == config.MODEL_V1][
         "recommendation_flip_rate"
     ].mean()
-    v2_cf = counterfactual_summary[counterfactual_summary["model_version"] == config.MODEL_V2][
+    v2_cf = direct_cf[direct_cf["model_version"] == config.MODEL_V2][
+        "recommendation_flip_rate"
+    ].mean()
+    v1_e2e_cf = e2e_cf[e2e_cf["model_version"] == config.MODEL_V1][
+        "recommendation_flip_rate"
+    ].mean()
+    v2_e2e_cf = e2e_cf[e2e_cf["model_version"] == config.MODEL_V2][
         "recommendation_flip_rate"
     ].mean()
     v1_ece = calibration_summary[
@@ -77,20 +87,26 @@ def build_headline_metrics(
         & (calibration_summary["group"] == "Overall")
     ]["expected_calibration_error"].iloc[0]
     v2_mitigation = mitigation[mitigation["mitigation_variant"] == "v2_combined_mitigation"].iloc[0]
+    uncertainty_payload = _gap_uncertainty_payload(gap_uncertainty)
 
     return {
         "synthetic_seed": config.CANONICAL_SEED,
         "sample_size": config.N_APPLICANTS,
+        "training_sample_size": config.N_TRAINING_APPLICANTS,
+        "validation_sample_size": config.N_VALIDATION_APPLICANTS,
+        "monitoring_sample_size": config.N_MONITORING_APPLICANTS,
         "v1_model_accuracy": float(v1_model["accuracy"]),
         "v2_model_accuracy": float(v2_model["accuracy"]),
         "v1_model_auc": float(v1_model["roc_auc"]),
         "v2_model_auc": float(v2_model["roc_auc"]),
-        "principal_intersectional_group": principal["group"],
-        "principal_intersectional_tpr_gap": float(principal["recall_tpr_difference"]),
+        "principal_intersectional_group": min_tpr["group"],
+        "principal_intersectional_min_tpr_group": min_tpr["group"],
+        "principal_intersectional_max_tpr_group": max_tpr["group"],
+        "principal_intersectional_tpr_gap": v1_supported_tpr_gap,
         "principal_intersectional_tpr_difference_to_selection_reference": float(
-            principal["recall_tpr_difference"]
+            min_tpr["recall_tpr"] - max_tpr["recall_tpr"]
         ),
-        "principal_reference_group": principal["reference_group"],
+        "principal_reference_group": max_tpr["group"],
         "v1_supported_max_min_tpr_gap": v1_supported_tpr_gap,
         "v2_supported_max_min_tpr_gap": v2_supported_tpr_gap,
         "supported_tpr_gap_reduction": float(
@@ -98,32 +114,62 @@ def build_headline_metrics(
         ),
         "v1_counterfactual_flip_rate": float(v1_cf),
         "v2_counterfactual_flip_rate": float(v2_cf),
+        "v1_direct_counterfactual_flip_rate": float(v1_cf),
+        "v2_direct_counterfactual_flip_rate": float(v2_cf),
+        "v1_end_to_end_counterfactual_flip_rate": float(v1_e2e_cf),
+        "v2_end_to_end_counterfactual_flip_rate": float(v2_e2e_cf),
         "v1_expected_calibration_error": float(v1_ece),
         "v2_expected_calibration_error": float(v2_ece),
         "assisted_v1_accuracy": float(assisted_v1["accuracy"]),
         "assisted_v2_accuracy": float(assisted_v2["accuracy"]),
-        "assisted_v1_harmful_override_rate": float(assisted_v1["harmful_override_rate"]),
-        "assisted_v2_harmful_override_rate": float(assisted_v2["harmful_override_rate"]),
+        "assisted_v1_harmful_override_rate": float(assisted_v1["harmful_override_rate_all_cases"]),
+        "assisted_v2_harmful_override_rate": float(assisted_v2["harmful_override_rate_all_cases"]),
+        "tpr_gap_uncertainty": uncertainty_payload,
         "monitoring_warn_count": int((monitoring_checks["status"] == "warn").sum()),
         "v2_mitigation_supported_tpr_gap": float(v2_mitigation["largest_supported_tpr_gap"]),
         "generated_narrative": _narrative_text(
             v1_model,
             v2_model,
-            principal,
+            min_tpr,
+            max_tpr,
             v1_cf,
             v2_cf,
+            v1_e2e_cf,
+            v2_e2e_cf,
             assisted_v1,
             assisted_v2,
         ),
     }
 
 
+def _counterfactual_suite(summary: pd.DataFrame, suite: str) -> pd.DataFrame:
+    if "counterfactual_suite" not in summary.columns:
+        return summary
+    return summary[summary["counterfactual_suite"] == suite]
+
+
+def _gap_uncertainty_payload(gap_uncertainty: pd.DataFrame | None) -> dict[str, dict[str, float]]:
+    if gap_uncertainty is None or gap_uncertainty.empty:
+        return {}
+    payload: dict[str, dict[str, float]] = {}
+    for row in gap_uncertainty.itertuples():
+        payload[str(row.metric)] = {
+            "estimate": float(row.estimate),
+            "ci_low": float(row.ci_low),
+            "ci_high": float(row.ci_high),
+        }
+    return payload
+
+
 def _narrative_text(
     v1_model: pd.Series,
     v2_model: pd.Series,
-    principal: pd.Series,
+    min_tpr: pd.Series,
+    max_tpr: pd.Series,
     v1_cf: float,
     v2_cf: float,
+    v1_e2e_cf: float,
+    v2_e2e_cf: float,
     assisted_v1: pd.Series,
     assisted_v2: pd.Series,
 ) -> dict[str, str]:
@@ -131,8 +177,9 @@ def _narrative_text(
         "confirmed": (
             f"In the canonical synthetic batch, model v1 has AUC {num(v1_model['roc_auc'])} "
             f"and model v2 has AUC {num(v2_model['roc_auc'])}. The largest supported v1 "
-            f"intersectional TPR difference is {pct(principal['recall_tpr_difference'])} "
-            f"for {principal['group']} relative to {principal['reference_group']}."
+            f"intersectional max-min TPR gap is "
+            f"{pct(max_tpr['recall_tpr'] - min_tpr['recall_tpr'])}, from "
+            f"{min_tpr['group']} to {max_tpr['group']}."
         ),
         "plausible_explanation": (
             "The generator intentionally makes v1 sensitive to school-tier, template, name-style, "
@@ -151,13 +198,15 @@ def _narrative_text(
         ),
         "workflow": (
             f"AI assistance with v1 changes accuracy to {pct(assisted_v1['accuracy'])} and has a "
-            f"harmful override rate of {pct(assisted_v1['harmful_override_rate'])}. With v2, "
+            f"harmful override rate across all cases of "
+            f"{pct(assisted_v1['harmful_override_rate_all_cases'])}. With v2, "
             f"assisted accuracy is {pct(assisted_v2['accuracy'])}, showing that oversight quality "
             "and escalation policy matter in addition to model metrics."
         ),
         "counterfactual": (
-            f"V1 counterfactual recommendation flips average {pct(v1_cf)} across fixture "
-            f"dimensions, compared with {pct(v2_cf)} for v2."
+            f"Direct-input recommendation flips average {pct(v1_cf)} for v1 and "
+            f"{pct(v2_cf)} for v2. End-to-end extraction-sensitivity flips average "
+            f"{pct(v1_e2e_cf)} for v1 and {pct(v2_e2e_cf)} for v2."
         ),
     }
 
@@ -184,6 +233,7 @@ def write_documentation(
     _write_decision_log(headline)
     _write_limitations()
     _write_three_minute_demo(headline)
+    _write_methodological_review_v2(headline)
     _write_data_readme()
 
 
@@ -194,13 +244,17 @@ A reproducible audit of a synthetic AI-assisted candidate-review workflow.
 
 **Synthetic-data/non-hiring disclosure:** {config.DISCLOSURE}
 
-**Live demo:** not deployed from this local build. The repository is prepared for Streamlit Community Cloud with `app.py` as the entry point and no required secrets.
+**Live demo:** https://human-ai-fairness-audit-lab.streamlit.app/
 
 ## Headline Synthetic Findings
 
-- Model v1 AUC is {num(headline["v1_model_auc"])}; model v2 AUC is {num(headline["v2_model_auc"])} on the canonical synthetic batch of {headline["sample_size"]} applicants.
-- The largest supported v1 intersectional TPR difference is {pct(headline["principal_intersectional_tpr_gap"])} for {headline["principal_intersectional_group"]} relative to {headline["principal_reference_group"]}.
-- Counterfactual recommendation flips decrease from {pct(headline["v1_counterfactual_flip_rate"])} in v1 to {pct(headline["v2_counterfactual_flip_rate"])} in v2.
+- Model v1 AUC is {num(headline["v1_model_auc"])}; model v2 AUC is {num(headline["v2_model_auc"])} on the held-out synthetic audit batch of {headline["sample_size"]} applicants.
+- The supported v1 intersectional max-min TPR gap is {pct(headline["principal_intersectional_tpr_gap"])} from {headline["principal_intersectional_min_tpr_group"]} to {headline["principal_intersectional_max_tpr_group"]}.
+- Direct-input counterfactual recommendation flips are {pct(headline["v1_direct_counterfactual_flip_rate"])} in v1 and {pct(headline["v2_direct_counterfactual_flip_rate"])} in v2. End-to-end extraction-sensitivity flips are {pct(headline["v1_end_to_end_counterfactual_flip_rate"])} in v1 and {pct(headline["v2_end_to_end_counterfactual_flip_rate"])} in v2.
+
+## App Preview
+
+![Executive summary screenshot](artifacts/figures/app_executive_summary.png)
 
 ## Three-Minute Tour
 
@@ -231,17 +285,18 @@ On Windows, activate with `.venv\\Scripts\\activate`.
 
 ```mermaid
 flowchart LR
-  A["Synthetic applicant generator"] --> B["Model v1/v2 scoring"]
-  B --> C["Human and AI-assisted workflow simulation"]
-  C --> D["Offline artifact builder"]
-  D --> E["Streamlit audit lab"]
-  D --> F["Docs and scorecards"]
-  C --> G["Tests and DuckDB validation"]
+  A["Synthetic applicant generator"] --> B["Training/validation/audit/monitoring partitions"]
+  B --> C["Training-only model fit"]
+  C --> D["Held-out scoring and workflow simulation"]
+  D --> E["Offline artifact builder"]
+  E --> F["Streamlit audit lab"]
+  E --> G["Docs and scorecards"]
+  D --> H["Tests and DuckDB validation"]
 ```
 
 ## Methods Overview
 
-The project computes overall performance, subgroup and intersectional metrics, deterministic bootstrap intervals, calibration, threshold tradeoffs, counterfactual fixture tests, human override quality, and monitoring regression checks. The four-fifths ratio is shown only as a diagnostic screen, not as a legal conclusion.
+The project computes model-only performance, workflow decision metrics, subgroup and intersectional diagnostics, deterministic bootstrap intervals, calibration, threshold tradeoffs, direct-input invariance tests, end-to-end extraction-sensitivity tests, human override quality, and monitoring regression checks. The four-fifths ratio is shown only as a diagnostic screen, not as a legal conclusion.
 
 ## Documentation
 
@@ -253,6 +308,7 @@ The project computes overall performance, subgroup and intersectional metrics, d
 - [Decision log](docs/DECISION_LOG.md)
 - [Limitations](docs/LIMITATIONS.md)
 - [Three-minute demo](docs/THREE_MINUTE_DEMO.md)
+- [Methodological review v2](docs/METHODOLOGICAL_REVIEW_V2.md)
 
 ## Responsible Use
 
@@ -260,11 +316,7 @@ Do not use this repository to rank, screen, or make decisions about real people.
 
 ## Streamlit Community Cloud Deployment
 
-1. Push this repository to GitHub.
-2. In Streamlit Community Cloud, create a new app from the GitHub repository.
-3. Set the entry point to `app.py`.
-4. Leave secrets empty.
-5. Deploy and verify every page loads from committed artifacts.
+This repository is configured for Streamlit Community Cloud with `app.py` as the entry point and no required secrets. To redeploy, connect the GitHub repository, keep the entry point as `app.py`, leave secrets empty, and verify every page loads from committed artifacts.
 """
     (config.ROOT / "README.md").write_text(text)
 
@@ -277,7 +329,7 @@ def _write_dataset_card(headline: dict[str, object], data_dictionary: pd.DataFra
 
 ## Synthetic Origin
 
-The dataset is generated entirely inside this repository with seed `{headline["synthetic_seed"]}`. It contains {headline["sample_size"]} synthetic applicants for a fictional analytical role.
+The dataset is generated entirely inside this repository with seed `{headline["synthetic_seed"]}`. It contains {headline["training_sample_size"]} training applicants, {headline["validation_sample_size"]} validation applicants, {headline["sample_size"]} held-out audit applicants, and {headline["monitoring_sample_size"]} shifted monitoring applicants for a fictional analytical role.
 
 ## Schema
 
@@ -287,9 +339,13 @@ The dataset is generated entirely inside this repository with seed `{headline["s
 
 The generator creates audit-only gender, race/ethnicity, and age-band categories; job-relevant evidence; proxy fixtures; synthetic model outputs; and simulated reviewer decisions. Categories are not exhaustive descriptions of real identity.
 
+## Criterion Construction
+
+The synthetic outcome is generated from latent job-performance signals, role-relevant experience/certification, and deterministic random noise. Career-gap months, resume completeness, name-style fixtures, pronoun fixtures, school-tier proxy, application channel, protected/audit attributes, and other audit-only fields are not direct inputs to the synthetic criterion. Age band can correlate with years of experience in the generator; this is documented as a construct-validity caveat, not a claim about real age effects.
+
 ## Embedded Failure Modes
 
-Model v1 intentionally uses selected proxy fixtures and harsher missing-data penalties. V2 excludes identity-adjacent fixtures and reduces missing-data sensitivity.
+Model v1 intentionally uses selected proxy fixtures and harsher missing-data penalties. V2 excludes identity-adjacent fixtures, `career_gap_months`, and `resume_completeness` from scoring.
 
 ## Protected/Audit Attributes
 
@@ -311,7 +367,9 @@ Run `python scripts/generate_demo_data.py` followed by `python scripts/build_art
 
 
 def _write_model_card(headline: dict[str, object], overall: pd.DataFrame) -> None:
-    summary = overall[["decision_mode", "model_version", "accuracy", "roc_auc", "brier_score"]]
+    summary = overall[overall["decision_mode"].str.startswith("model_only")][
+        ["decision_mode", "model_version", "accuracy", "roc_auc", "brier_score"]
+    ]
     text = f"""# Model Card
 
 ## Purpose
@@ -320,15 +378,15 @@ The models are synthetic scoring fixtures for an audit demonstration, not hiring
 
 ## Feature Manifest
 
-V1 uses job-relevant features plus synthetic proxy fixtures. V2 uses job-relevant features and excludes audit-only and identity-adjacent proxy fields.
+V1 uses job-relevant features plus synthetic proxy fixtures. V2 uses a restricted job-evidence feature set and excludes audit-only fields, identity-adjacent proxy fields, `career_gap_months`, and `resume_completeness`.
 
 ## Excluded Fields
 
-Gender group, race/ethnicity group, age band, and intersection group are excluded from model features.
+Gender group, race/ethnicity group, age band, intersection group, name-style fixtures, pronoun fixtures, school-tier proxy, application channel, career-gap phrasing, career-gap months, and resume completeness are excluded from v2 scoring.
 
 ## Versions and Training Procedure
 
-Both versions use deterministic scikit-learn logistic scoring on synthetic labels. V1 receives transparent proxy offsets. V2 removes those offsets and uses milder missing-data handling.
+Both versions use deterministic scikit-learn logistic scoring on synthetic labels. The models are fit only on the {headline["training_sample_size"]}-row training partition. Validation is reserved for calibration/policy development, and headline metrics come from the {headline["sample_size"]}-row held-out audit partition. V1 receives transparent proxy offsets. V2 removes those offsets and direct problematic context features.
 
 ## Performance
 
@@ -336,7 +394,7 @@ Both versions use deterministic scikit-learn logistic scoring on synthetic label
 
 ## Subgroup Behavior
 
-The largest supported v1 intersectional TPR difference is {pct(headline["principal_intersectional_tpr_gap"])} for {headline["principal_intersectional_group"]} relative to {headline["principal_reference_group"]}.
+The supported v1 intersectional max-min TPR gap is {pct(headline["principal_intersectional_tpr_gap"])} from {headline["principal_intersectional_min_tpr_group"]} to {headline["principal_intersectional_max_tpr_group"]}.
 
 ## Calibration
 
@@ -344,7 +402,7 @@ Overall expected calibration error changes from {num(headline["v1_expected_calib
 
 ## Counterfactual Results
 
-Recommendation flips change from {pct(headline["v1_counterfactual_flip_rate"])} in v1 to {pct(headline["v2_counterfactual_flip_rate"])} in v2.
+Direct-input recommendation flips change from {pct(headline["v1_direct_counterfactual_flip_rate"])} in v1 to {pct(headline["v2_direct_counterfactual_flip_rate"])} in v2. End-to-end extraction-sensitivity flips are reported separately: {pct(headline["v1_end_to_end_counterfactual_flip_rate"])} in v1 and {pct(headline["v2_end_to_end_counterfactual_flip_rate"])} in v2.
 
 ## Limitations and Monitoring
 
@@ -363,7 +421,7 @@ def _write_audit_report(headline: dict[str, object]) -> None:
 
 ## Methods
 
-The audit computes overall performance, subgroup and intersectional metrics, bootstrap intervals, calibration, threshold tradeoffs, counterfactual fixture tests, workflow override quality, and monitoring regressions.
+The audit computes model-only performance, workflow decision metrics, subgroup and intersectional diagnostics, bootstrap intervals, calibration, threshold tradeoffs, direct-input invariance tests, end-to-end extraction-sensitivity tests, workflow override quality, and monitoring regressions.
 
 ## Results
 
@@ -373,15 +431,15 @@ The audit computes overall performance, subgroup and intersectional metrics, boo
 
 ## Uncertainty
 
-Subgroup estimates include support warnings and bootstrap intervals for key gaps. Small groups are interpreted cautiously.
+Subgroup estimates include support warnings and bootstrap intervals for key gaps. The headline max-min TPR gap and v1-v2 change are bootstrapped from the held-out audit partition. Small groups are interpreted cautiously.
 
 ## Human-AI Workflow Findings
 
-AI assistance can improve some quality metrics while creating automation-bias and harmful-override risks.
+AI assistance can improve some quality metrics while creating automation-bias and harmful-override risks. Override rates in this report state whether the denominator is all cases or only override cases.
 
 ## Mitigation Comparison
 
-V2 combines proxy removal, milder missing-data handling, calibration, and escalation policy. It is not a one-click fairness fix.
+V2 combines proxy removal, stricter feature governance, calibration review, and escalation policy. It is not a one-click fairness fix.
 
 ## Residual Risks
 
@@ -423,9 +481,13 @@ V1 may show proxy sensitivity, calibration differences, error-rate gaps, and aut
 
 Applicant-level synthetic records and model-version-level workflow decisions.
 
+## Partitions
+
+Models are fit on the training partition only. Validation supports calibration and policy review. Headline findings use the held-out audit partition. Monitoring uses a shifted synthetic batch scored with the frozen training-fit models.
+
 ## Metrics and Rationale
 
-Selection rate, accuracy, precision, TPR, FPR, FNR, calibration, counterfactual flips, overrides, escalation, and review-time proxy are used because they distinguish outcome disparity, error disparity, score meaning, and workflow behavior.
+Selection rate, accuracy, precision, TPR, FPR, FNR, model-only calibration, direct-input counterfactual flips, end-to-end extraction-sensitivity flips, overrides, escalation, and review-time proxy are used because they distinguish outcome disparity, error disparity, score meaning, and workflow behavior.
 
 ## Reference Groups
 
@@ -467,6 +529,8 @@ def _write_monitoring_plan(monitoring_report: dict[str, object]) -> None:
 ## Metrics
 
 Population drift, missingness, outcome prevalence, selection rate, performance, subgroup gaps, calibration, counterfactual flip rate, override patterns, escalation rate, and support sufficiency.
+
+Direct-input counterfactual regression checks and end-to-end extraction-sensitivity checks are monitored separately.
 
 ## Cadence
 
@@ -520,7 +584,7 @@ V1 intentionally includes identity-adjacent fixtures and harsher missing-data pe
 
 ## V2 Mitigation
 
-V2 removes proxy fixtures and reduces missing-data sensitivity. It reduces counterfactual flips from {pct(headline["v1_counterfactual_flip_rate"])} to {pct(headline["v2_counterfactual_flip_rate"])} in the canonical synthetic artifacts.
+V2 removes proxy fixtures and problematic context fields from direct scoring. It reduces direct-input counterfactual flips from {pct(headline["v1_direct_counterfactual_flip_rate"])} to {pct(headline["v2_direct_counterfactual_flip_rate"])} in the canonical synthetic artifacts. End-to-end extraction-sensitivity flips are intentionally reported separately because observed evidence can change even when latent qualifications are fixed.
 
 ## Four-Fifths Rule Treatment
 
@@ -528,7 +592,7 @@ The four-fifths ratio is displayed as a diagnostic screen only, never as a legal
 
 ## Deployment Decision
 
-The repository is prepared for Streamlit Community Cloud. No live URL is recorded unless verified after deployment.
+The configured Streamlit Community Cloud URL is https://human-ai-fairness-audit-lab.streamlit.app/. Deployment verification must be recorded separately when external authentication is available.
 """
     (config.DOCS_DIR / "DECISION_LOG.md").write_text(text)
 
@@ -572,7 +636,7 @@ Open with the disclosure: this is a synthetic audit lab, not a hiring recommenda
 
 ## 0:30-1:10 Core Subgroup and Calibration Finding
 
-Show that v1 AUC is {num(headline["v1_model_auc"])}, while the largest supported v1 intersectional TPR difference is {pct(headline["principal_intersectional_tpr_gap"])}. Note the v1-to-v2 calibration comparison.
+Show that v1 AUC is {num(headline["v1_model_auc"])}, while the supported v1 intersectional max-min TPR gap is {pct(headline["principal_intersectional_tpr_gap"])}. Note the v1-to-v2 calibration comparison.
 
 ## 1:10-1:50 Human-AI Finding
 
@@ -580,7 +644,7 @@ Show that AI assistance changes accuracy and override rates, including harmful o
 
 ## 1:50-2:25 Counterfactual Test
 
-Show fixture-pair stress tests. V1 flips {pct(headline["v1_counterfactual_flip_rate"])}; v2 flips {pct(headline["v2_counterfactual_flip_rate"])}.
+Show both fixture-pair stress-test suites. Direct-input flips are {pct(headline["v1_direct_counterfactual_flip_rate"])} in v1 and {pct(headline["v2_direct_counterfactual_flip_rate"])} in v2; end-to-end extraction-sensitivity flips are reported separately.
 
 ## 2:25-3:00 Mitigation and Monitoring
 
@@ -589,14 +653,71 @@ Show the mitigation comparison and monitoring checks. Close with residual uncert
     (config.DOCS_DIR / "THREE_MINUTE_DEMO.md").write_text(text)
 
 
+def _write_methodological_review_v2(headline: dict[str, object]) -> None:
+    uncertainty = headline.get("tpr_gap_uncertainty", {})
+    change = uncertainty.get("v1_minus_v2_supported_tpr_gap_change", {})
+    change_text = (
+        f"{pct(change.get('estimate'))} ({pct(change.get('ci_low'))}, {pct(change.get('ci_high'))})"
+        if change
+        else "not available"
+    )
+    text = f"""# Methodological Review V2
+
+## Review Scope
+
+This v2 release addresses training/evaluation leakage, counterfactual-test interpretation, workflow score semantics, override denominators, feature governance, uncertainty, monitoring, and deployment-readiness issues found in the independent methodological review.
+
+## Leakage Fix
+
+The repository now generates deterministic non-overlapping partitions with seed `{headline["synthetic_seed"]}`: {headline["training_sample_size"]} training rows, {headline["validation_sample_size"]} validation rows, {headline["sample_size"]} held-out audit rows, and {headline["monitoring_sample_size"]} shifted monitoring rows. Model fitting is restricted to `data_partition == "training"`; audit and monitoring frames are scored with the frozen training-fit models.
+
+## Counterfactual Interpretation
+
+The former counterfactual fixture suite is labeled as Direct-input invariance regression tests. V2 direct zero flips are a design regression property because the tested proxy fixtures are excluded from v2 direct scoring. They are not a broad fairness proof.
+
+The new End-to-end extraction sensitivity tests keep latent job qualifications and synthetic outcomes fixed while alternative document fixtures can change observed rubric/completeness fields through a deterministic extraction layer. These results are reported separately from direct-input invariance.
+
+## Workflow Score Semantics
+
+Model-only rows retain probabilistic score metrics such as AUC, log loss, Brier score, and calibration. Human-only and AI-assisted final policy decisions report decision metrics and workflow metrics, while probability metrics are intentionally `NA` unless a defensible probability score exists for that decision.
+
+## Override Denominators
+
+Workflow artifacts include `override_rate_all_cases`, `appropriate_override_rate_all_cases`, `harmful_override_rate_all_cases`, `appropriate_share_among_overrides`, `harmful_share_among_overrides`, `net_corrections_per_100_cases`, `high_confidence_disagreement_count`, and `incorrect_model_acceptance_among_high_confidence_disagreements`.
+
+## Feature and Criterion Governance
+
+The synthetic criterion uses latent job-performance signals, experience/certification, and deterministic random noise. V2 scoring excludes protected/audit fields, identity-adjacent proxy fixtures, `career_gap_months`, and `resume_completeness`. Age band may correlate with experience in the generator; this is a construct-validity caveat rather than a claim about real age effects.
+
+## Headline Synthetic Findings
+
+- Model v1 AUC: {num(headline["v1_model_auc"])}.
+- Model v2 AUC: {num(headline["v2_model_auc"])}.
+- Supported v1 max-min TPR gap: {pct(headline["v1_supported_max_min_tpr_gap"])}.
+- Supported v2 max-min TPR gap: {pct(headline["v2_supported_max_min_tpr_gap"])}.
+- V1-minus-v2 supported TPR gap change with bootstrap interval: {change_text}.
+- Direct-input flips: {pct(headline["v1_direct_counterfactual_flip_rate"])} in v1 and {pct(headline["v2_direct_counterfactual_flip_rate"])} in v2.
+- End-to-end extraction-sensitivity flips: {pct(headline["v1_end_to_end_counterfactual_flip_rate"])} in v1 and {pct(headline["v2_end_to_end_counterfactual_flip_rate"])} in v2.
+
+## Responsible-Use Boundary
+
+These are synthetic diagnostic findings. They do not establish real-world discrimination, legal compliance, causation, or protected-characteristic inference.
+"""
+    (config.DOCS_DIR / "METHODOLOGICAL_REVIEW_V2.md").write_text(text)
+
+
 def _write_data_readme() -> None:
     text = """# Data Directory
 
 All files in this directory are deterministic synthetic artifacts generated by repository scripts.
 
-- `raw_synthetic/applicants.csv`: baseline synthetic applicant records.
+- `raw_synthetic/training_applicants.csv`: synthetic model-fitting records.
+- `raw_synthetic/validation_applicants.csv`: synthetic calibration/policy-review records.
+- `raw_synthetic/audit_applicants.csv`: held-out synthetic audit records.
+- `raw_synthetic/applicants.csv`: compatibility alias for held-out synthetic audit records.
 - `raw_synthetic/monitoring_applicants.csv`: simulated current monitoring batch.
 - `processed/decisions.csv`: long model-version decision table.
+- `processed/validation_decisions.csv`: scored validation decision table.
 - `processed/monitoring_decisions.csv`: scored monitoring batch.
 
 Do not add real applicant, employee, client, or confidential data.

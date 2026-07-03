@@ -4,6 +4,8 @@
 
 Population drift, missingness, outcome prevalence, selection rate, performance, subgroup gaps, calibration, counterfactual flip rate, override patterns, escalation rate, and support sufficiency.
 
+Direct-input counterfactual regression checks and end-to-end extraction-sensitivity checks are monitored separately.
+
 ## Cadence
 
 Monthly synthetic batch review in this demo; before/after every material model or workflow change.

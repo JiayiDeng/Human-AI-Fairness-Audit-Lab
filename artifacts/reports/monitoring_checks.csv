@@ -1,13 +1,14 @@
-check,baseline,current,change,threshold,status
-overall_accuracy_degradation,0.6716666666666666,0.695,0.023333333333333317,-0.03,within_configured_range
-intersectional_tpr_gap_increase,0.1541846006695361,0.2398648648648649,0.08568026419532881,0.05,warn
-brier_score_degradation,0.20617526853920834,0.20282807074675,-0.003347197792458345,0.02,within_configured_range
-material_missingness_increase,0.27541666666666664,0.405,0.12958333333333338,0.06,warn
-counterfactual_flip_rate_increase,0.0,0.0,0.0,0.02,within_configured_range
-population_share_shift,0.0,0.05249999999999999,0.05249999999999999,0.08,within_configured_range
-feature_mean_shift_sd,0.0,0.5577499055968635,0.5577499055968635,0.25,warn
-outcome_prevalence_shift,0.5508333333333333,0.57375,0.022916666666666696,0.06,within_configured_range
-selection_rate_shift,0.5933333333333334,0.60875,0.015416666666666634,0.06,within_configured_range
-override_rate_shift,0.04541666666666667,0.04375,-0.0016666666666666705,0.04,within_configured_range
-escalation_rate_shift,0.3258333333333333,0.31,-0.01583333333333331,0.08,within_configured_range
-minimum_intersection_support,0.0,7.0,7.0,50.0,warn
+check,baseline,current,change,threshold,status,details
+overall_accuracy_degradation,0.6891666666666667,0.6825,-0.00666666666666671,-0.03,within_configured_range,
+intersectional_tpr_gap_increase,0.1256678281068525,0.20357142857142863,0.07790360046457612,0.05,warn,
+brier_score_degradation,0.201365403156375,0.20709485149624998,0.005729448339874987,0.02,within_configured_range,
+material_missingness_increase,0.28958333333333336,0.38375,0.09416666666666662,0.06,warn,
+direct_input_counterfactual_flip_rate_increase,0.0,0.0,0.0,0.02,within_configured_range,
+end_to_end_counterfactual_flip_rate_increase,0.010666666666666666,0.016,0.005333333333333334,0.02,within_configured_range,
+population_share_shift,0.0,0.03958333333333336,0.03958333333333336,0.08,within_configured_range,
+feature_mean_shift_sd,0.0,0.5174800058812167,0.5174800058812167,0.25,warn,
+outcome_prevalence_shift,0.5675,0.58125,0.01375000000000004,0.06,within_configured_range,
+selection_rate_shift,0.625,0.61375,-0.011249999999999982,0.06,within_configured_range,
+override_rate_shift,0.04416666666666667,0.05,0.005833333333333336,0.04,within_configured_range,
+escalation_rate_shift,0.305,0.30125,-0.0037499999999999756,0.08,within_configured_range,
+minimum_intersection_support,0.0,8.0,8.0,0.0,warn,requires n>=50 and positive_outcomes>=20 for each intersection
